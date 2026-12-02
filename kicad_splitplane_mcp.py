@@ -19,7 +19,7 @@ Author: Aleksandar Tuzlak - MIT License
 import os
 import re
 import sys
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import kicad_splitplane as sp
 
@@ -105,7 +105,14 @@ Optional (all off by default):
   keepouts (antennas, mounting holes); otherwise KiCad cuts the zones there
   when filling and a net can lose its connection.
 - report=True also writes <out>_report.html: preview, zones, warnings and
-  settings on one page, for the user to read or print."""
+  settings on one page, for the user to read or print.
+- currents={"+5V": 3, "+3V3": 1.5} (amperes per net) also checks that each of
+  those zones is wide enough for its current (IPC-2221, on the safe side for a
+  plane). It only adds a line per net to the log, a warning where the zone is
+  too narrow, and "currents" in the result; the zones do not change. Ask the
+  user for the currents, do not guess them. copper_um is the copper thickness
+  of the layer (default: the board's stackup, else 35; inner layers are often
+  17.5), temp_rise the allowed temperature rise in K (default 10)."""
 
 
 def _board(board_path: str) -> str:
@@ -133,7 +140,9 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
                 gap: Optional[float] = None, edge: Optional[float] = None, min_neck: float = 1.0,
                 res: float = 0.5, include_smd: bool = False, plain: bool = False,
                 keep_old: bool = False, out_path: Optional[str] = None, use_rules: bool = False,
-                keepouts: bool = False, report: bool = False) -> dict:
+                keepouts: bool = False, report: bool = False,
+                currents: Optional[Dict[str, float]] = None, copper_um: Optional[float] = None,
+                temp_rise: float = 10.0) -> dict:
     path = _board(board_path)
     out = (os.path.abspath(os.path.expanduser(out_path)) if out_path
            else re.sub(r"\.kicad_pcb$", "", path) + "_splitplane.kicad_pcb")
@@ -151,7 +160,7 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
     edge = 0.5 if edge is None else edge
     try:
         r = sp.process(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, keep_old,
-                       keepouts=keepouts)
+                       keepouts=keepouts, currents=currents, copper_um=copper_um, temp_rise=temp_rise)
     except ValueError as e:
         raise ToolError(str(e)) from e
     r.log[:0] = notes

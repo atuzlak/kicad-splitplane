@@ -140,6 +140,7 @@ footer a { color: #666; }
       <ul>
         <li><a href="#options">Options</a></li>
         <li><a href="#extras">Rules, keepouts, report</a></li>
+        <li><a href="#current">Current capacity</a></li>
         <li><a href="#python">From Python</a></li>
       </ul></li>
     <li><a href="#agents">AI agents (MCP)</a></li>
@@ -208,6 +209,7 @@ footer a { color: #666; }
     <tr><td>Clearance to edge</td><td>0.5 mm</td><td>Distance from the board edge</td></tr>
     <tr><td>Warn below width</td><td>1.0 mm</td><td>Warn where a zone's copper gets narrower than this</td></tr>
     <tr><td>Grid resolution</td><td>0.5 mm</td><td>Routing grid; try 0.3 if a via is reported as trapped</td></tr>
+    <tr><td>Currents [A]</td><td>empty</td><td>Optional, e.g. <code>+5V=3, +3V3=1.5</code>: also check that these zones are wide enough for their current; see <a href="#current">below</a></td></tr>
     <tr><td>Use SMD pads as stand-in vias</td><td>off</td><td>Preview the split before the power vias exist</td></tr>
     <tr><td>Smooth 45° outlines</td><td>on</td><td>Straight 0°/45°/90° borders instead of the raw grid outline</td></tr>
     <tr><td>Plain Voronoi</td><td>off</td><td>Skip connecting the vias (faster, may create islands)</td></tr>
@@ -229,6 +231,7 @@ footer a { color: #666; }
     <tr><td>pad/via … is not connected to its zone</td><td>The zone does not reach this pad once KiCad clears around other copper.</td></tr>
     <tr><td>another KiCad window is using the KiCad API</td><td>Only one KiCad instance can serve plugins. Close the other KiCad windows (e.g. a board opened by double-click while KiCad was already open), open the board again and retry.</td></tr>
     <tr><td>copper cut into … pieces</td><td>A row of other pads (e.g. a pin header) cuts the zone apart.</td></tr>
+    <tr><td>… A needs … mm, but between its vias the zone narrows to about … mm</td><td>With currents given: the zone is thinner than that current asks for. Move vias to give it room, or accept it for a short peak. Check the copper thickness: inner layers are often 17.5 µm.</td></tr>
     <tr><td>via/pad … lies in a keepout area</td><td>With keepouts on: a via of the net sits where copper pours are not allowed. Move it, or check the keepout's layers.</td></tr>
   </tbody>
 </table>
@@ -262,6 +265,9 @@ kicad-splitplane board.kicad_pcb --layer In2.Cu --nets 5V 3.3V VBUS</code></pre>
     <tr><td>--rules</td><td>off</td><td>Gap and edge clearance from the board's design rules; <code>--gap</code>/<code>--edge</code> then act as minimums</td></tr>
     <tr><td>--keepouts</td><td>off</td><td>Leave the layer's keepout areas free</td></tr>
     <tr><td>--report [file]</td><td>off</td><td>Also write an HTML report (default <code>board_splitplane_report.html</code>)</td></tr>
+    <tr><td>--current NET=AMPS …</td><td>off</td><td>Also check that these zones are wide enough for their current, e.g. <code>--current +5V=3 +3V3=1.5</code></td></tr>
+    <tr><td>--copper-um</td><td>stackup, else 35</td><td>With <code>--current</code>: copper thickness of the layer in µm</td></tr>
+    <tr><td>--temp-rise</td><td>10 K</td><td>With <code>--current</code>: allowed temperature rise</td></tr>
     <tr><td>--no-colors</td><td>off</td><td>Don't colour the nets in the copied project file</td></tr>
     <tr><td>--json</td><td>off</td><td>Print the result as one JSON object (for scripts and agents): ok, zones per net, warnings, the written files. Same files and exit codes</td></tr>
   </tbody>
@@ -279,6 +285,15 @@ kicad-splitplane board.kicad_pcb --layer In2.Cu --nets 5V 3.3V VBUS</code></pre>
   <img src="img/keepouts.png" width="1560" height="624" alt="Two previews of the demo board with two hatched keepout areas, a strip on the left and a rectangle in the top right corner. Left, without the keepout option: the +5V zone runs across the strip and +3V3 and +1V8 cover the corner. Right, with the option: both areas are left free and +5V reaches its lower vias around the end of the strip.">
   <figcaption>The demo board with two keepout areas (hatched). Left: planned without <code>--keepouts</code>, so +5V runs through the strip and KiCad's fill later cuts it in two. Right: with <code>--keepouts</code>, the zones go around both areas.</figcaption>
 </figure>
+
+<h3 id="current">Current capacity</h3>
+<p>Optional, and only a check: the zones stay exactly as they are. Give the current of a net (<code>--current +5V=3</code>, or the <strong>Currents</strong> field in the plugin) and the tool tells you whether its zone is wide enough.</p>
+<ul>
+  <li>The width a current needs comes from the IPC-2221 formula, for the layer's copper thickness (from the board's stackup, otherwise 35 µm) and a temperature rise of 10 K. On an inner layer with 35 µm copper, 1 A needs 0.8 mm and 3 A need 3.6 mm; with 17.5 µm copper, twice that.</li>
+  <li>The zone passes if all vias of the net hang on one piece of copper that is at least that wide. Thinner copper counts only as the last millimetre to a via.</li>
+  <li>Where it does not pass, the log says how narrow the zone gets: <code>+3V3: 4 A needs 5.29 mm (…), but between its vias the zone narrows to about 2.73 mm</code>.</li>
+</ul>
+<p>IPC-2221 describes a single trace. A plane spreads heat better, so the width asked for is on the safe side: take a warning as a place to look at, not as a thermal simulation. Vias are not checked; one small via carries about 1 A.</p>
 
 <h3 id="python">From Python</h3>
 <pre><code>import kicad_splitplane as sp
@@ -334,7 +349,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 </ul>
 
 <h3>How well the tool does today</h3>
-<p>Version 0.6.0 with the default settings (minimum width 1&nbsp;mm, gap 0.5&nbsp;mm); the real boards with two fixes made since, so that more board outlines can be read. "Solved" means that the tool's own check passes without a warning.</p>
+<p>Measured with the default settings (minimum width 1&nbsp;mm, gap 0.5&nbsp;mm): the generated boards on version 0.6.0, the real boards on 0.7.0, which reads more board outlines and otherwise gives the same zones. "Solved" means that the tool's own check passes without a warning.</p>
 <table class="results">
   <thead><tr><th>Test boards</th><th>Boards</th><th>Solved</th></tr></thead>
   <tbody>
@@ -374,6 +389,8 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 <p>Optionally: with <code>--rules</code> the gap between zones comes from the board's net class clearances, with <code>--keepouts</code> the zones are planned around keepout areas. Both are checkboxes in the plugin dialog. See <a href="#extras">Design rules, keepout areas and report</a>.</p>
 <h3>Can AI assistants use it?</h3>
 <p>Yes. It includes an MCP server (<code>uvx kicad-splitplane-mcp</code>), so assistants such as Claude, Cursor or VS Code can list a board's supply nets and split the plane; see <a href="#agents">Use with AI agents</a>.</p>
+<h3>Does it check current-carrying capacity?</h3>
+<p>Optionally. Give the current per net and the tool checks that each zone is wide enough for it, after IPC-2221, and says how narrow the zone gets where it is not. The split itself does not take the currents into account yet; see <a href="#current">Current capacity</a> and the <a href="#open">open problem</a>.</p>
 <h3>Is it free?</h3>
 <p>Yes, it is open source under the MIT license. The code is on <a href="https://github.com/atuzlak/kicad-splitplane">GitHub</a>.</p>
 
@@ -387,6 +404,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 
 <h2 id="changes">Changes</h2>
 <ul>
+  <li><strong>0.7.0</strong>: an optional check of current capacity: give the current per net (<code>--current +5V=3</code>, or the Currents field in the plugin) and the tool tells you whether each zone is wide enough for it; the zones themselves are unchanged. Board outlines with gaps between line ends, older arcs, circles, curves or drawn inside a footprint are now read. No more error when straightening the borders fails on a hard board; the tool reports the trapped vias and necks instead. A benchmark and a write-up of the <a href="#open">open problem</a> behind the tool.</li>
   <li><strong>0.6.0</strong>: three optional settings, all off by default: gap and edge clearance from the board's design rules (<code>--rules</code>), keepout areas left free (<code>--keepouts</code>), and an HTML report (<code>--report</code>). Also in the plugin dialog and the MCP server. Without them the output is unchanged.</li>
   <li><strong>0.5.0</strong>: works with AI agents: an MCP server (<code>uvx kicad-splitplane-mcp</code>), JSON output with <code>--json</code>, and <code>pip install kicad-splitplane</code> from PyPI. The split itself is unchanged.</li>
   <li><strong>November 2026</strong>: listed in KiCad's official Plugin and Content Manager.</li>

@@ -76,13 +76,16 @@ For development, link the folder into KiCad's plugin directory instead of instal
 | `--rules` | off | Take the gap and the edge clearance from the board's design rules in `<board>.kicad_pro`: the largest clearance of the chosen nets' net classes (and the board minimum), and the copper-to-edge clearance. `--gap`/`--edge` then act as minimums. Custom rules (`.kicad_dru`) are not read; the log says so |
 | `--keepouts` | off | Leave the layer's keepout areas free (rule areas that forbid copper pours, on the board or in footprints): zones are planned around them. Without it, KiCad cuts the zones there when filling, which can disconnect part of a net |
 | `--report [FILE]` | off | Also write an HTML report: preview, zones per net, warnings, settings and log on one page (default `<out>_report.html`; print it from the browser for a PDF) |
+| `--current NET=AMPS ...` | off | Also check that these zones are wide enough for their current, e.g. `--current +5V=3 +3V3=1.5`. The width a current needs comes from IPC-2221; all vias of the net have to hang on one piece of copper at least that wide. One line per net in the log, a warning where the zone is too narrow, with the width found. The zones themselves do not change |
+| `--copper-um UM` | stackup, else 35 | With `--current`: copper thickness of the layer in µm. Inner layers are often 17.5 µm, which doubles the width needed |
+| `--temp-rise K` | 10 | With `--current`: allowed temperature rise |
 | `--no-colors` | off | Don't colour the nets in the copied project file |
 | `--out` | `<board>_splitplane.kicad_pcb` | Output file |
 | `--json` | off | Print one JSON object instead of text: `ok`, zones per net (`parts`, `area_mm2`, `seeds`), `warnings`, `log` and the written `files`. Same files and exit codes; errors give `{"ok": false, "error": ...}`. With `--list-nets`: the nets as JSON |
 
 Exit code is `0` when every net got one clean zone, `1` when there are warnings.
 
-`--rules`, `--keepouts` and `--report` are opt-in: without them the output is exactly as before. For a board with a project file and keepouts, a typical call is
+`--rules`, `--keepouts`, `--report` and `--current` are opt-in: without them the output is exactly as before. For a board with a project file and keepouts, a typical call is
 
 ```bash
 kicad-splitplane board.kicad_pcb --nets +5V +3V3 +1V8 --rules --keepouts --report
@@ -143,6 +146,10 @@ sp.summary(r)        # {"ok": ..., "zones": {...}, "warnings": [...], "log": [..
 gap, edge, notes = sp.apply_rules(sp.design_rules("board.kicad_pcb", ["5V", "3.3V", "VBUS"]))
 r = sp.process(text, "In2.Cu", ["5V", "3.3V", "VBUS"], gap=gap, edge=edge, keepouts=True)
 sp.write_report("report.html", r, "board.kicad_pcb")
+
+# opt-in: are the zones wide enough for their currents? (a check; the zones do not change)
+r = sp.process(text, "In2.Cu", ["5V", "3.3V", "VBUS"], currents={"5V": 3, "3.3V": 1.5})
+r.currents           # {"5V": {"amps": 3, "needs_mm": 3.56, "narrowest_mm": None, "ok": True}, ...}
 ```
 
 ## Website
@@ -155,6 +162,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")
 - Signals on the neighbouring layer use the split plane as return path; avoid routing them across the gaps.
 - Keepout areas are only respected with `--keepouts`; the edge clearance is also kept from them. Design rules are read from the saved project file, so save the board after changing them.
 - Zones are written as outlines without holes. Smaller zones get a higher priority so an enclosed island still fills; check the order in KiCad's Zone Manager.
+- The current check (`--current`) uses the IPC-2221 formula for a single trace. A plane spreads heat better, so the width it asks for is on the safe side; it is a warning to look at, not a thermal simulation. Vias are not checked: one small via carries about 1 A.
 - The command line tool is tested with KiCad 10 files; KiCad 7–9 net syntax is supported too. The plugin needs KiCad 9 or newer. Arcs in the outline are approximated, blind/buried vias are handled roughly.
 
 ## Open problem
