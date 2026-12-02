@@ -56,7 +56,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 # =============================================================================
@@ -864,6 +864,98 @@ def _seed_reach(x, y, net, holes, thermal_gap):
     return (pad.r if pad else 0.3) + thermal_gap + 0.05
 
 
+# =============================================================================
+# 4b. Current capacity (optional): is each zone wide enough for its current?
+# =============================================================================
+# Only a check: it does not change the zones. For every net with a current,
+# the width a trace needs for it comes from IPC-2221, and the zone is tested
+# for it: all of the net's vias and pads have to hang on one piece of copper
+# that is at least that wide. Thinner copper counts as the last millimetre to
+# a via, never as the connection between two wide pieces. A plane spreads heat
+# better than the single trace IPC-2221 describes, so the width is on the safe
+# side.
+def width_for_current(amps, copper_um=35.0, temp_rise=10.0, inner=True):
+    """Trace width [mm] for `amps` at `temp_rise` [K] over ambient, after
+    IPC-2221: I = k * dT^0.44 * A^0.725 with the cross-section A in mil^2,
+    k = 0.024 on inner layers and 0.048 on outer ones."""
+    area = (amps / ((0.024 if inner else 0.048) * temp_rise ** 0.44)) ** (1 / 0.725)   # mil^2
+    return area / (copper_um / 25.4) * 0.0254
+
+
+def copper_thickness(board, layer):
+    """Copper thickness of `layer` [um] from the board's stackup; None if the
+    file does not give one."""
+    stackup = child(child(board, "setup") or [], "stackup") or []
+    for entry in children(stackup, "layer"):
+        if len(entry) > 1 and entry[1] == layer and child(entry, "thickness"):
+            return float(child(entry, "thickness")[1]) * 1000
+    return None
+
+
+def parse_currents(items) -> dict:
+    """{net: amps} from "NET=AMPS" strings (or one string with commas / blanks
+    between them). Raises ValueError with a message for the user."""
+    if isinstance(items, str):
+        items = items.replace(",", " ").split()
+    out = {}
+    for item in items or []:
+        net, sep, amps = item.rpartition("=")
+        try:
+            out[net.strip()] = float(amps)
+        except ValueError:
+            sep = ""
+        if not sep or not net.strip() or not out.get(net.strip(), 0) > 0:
+            raise ValueError(f"Current '{item}': write NET=AMPS with a current above 0, e.g. +5V=2.5")
+    return out
+
+
+def _joined_at_width(copper, pads, w, stub=1.0):
+    """Do all pads [(point, reach)] hang on one piece of `copper` that is at
+    least w wide? A pad may sit on thinner copper if a wide piece begins
+    within `stub` mm of it. (With a fixed stub the answer can only turn from
+    yes to no as w grows, which the search in check_currents relies on.)"""
+    core = [c for c in _parts(copper.buffer(-w / 2).buffer(w / 2)) if c.area > 1e-6]
+    common = None
+    for p, reach in pads:
+        on = {i for i, c in enumerate(core) if c.distance(p) <= reach + stub}
+        common = on if common is None else common & on
+        if not common:
+            return False
+    return True
+
+
+def check_currents(regions, seeds, currents, log, holes=(), gap=0.5, thermal_gap=0.5,
+                   copper_um=35.0, temp_rise=10.0, inner=True) -> dict:
+    """{net: {amps, needs_mm, narrowest_mm, ok}} for the nets in `currents`,
+    with one log line each ("! ..." where the zone is too narrow).
+    narrowest_mm is None where the zone is wide enough."""
+    basis = f"IPC-2221: {'inner' if inner else 'outer'} layer, {copper_um:g} um copper, {temp_rise:g} K rise"
+    out = {}
+    for net, amps in currents.items():
+        need = width_for_current(amps, copper_um, temp_rise, inner)
+        r = regions[net]
+        copper = unary_union(simulate_fill(r, net, holes, gap / 2, thermal_gap, seeds)) if holes else r
+        pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
+        narrow = None
+        if not _joined_at_width(copper, pads, need):
+            lo, hi = 0.0, need                           # widest width that still joins all pads
+            for _ in range(8):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if _joined_at_width(copper, pads, mid) else (lo, mid)
+            narrow = round(lo, 2)
+        out[net] = {"amps": amps, "needs_mm": round(need, 2), "narrowest_mm": narrow, "ok": narrow is None}
+        if narrow is None:
+            log.append(f"{net}: {amps:g} A needs {need:.2f} mm ({basis}); the zone is at least that wide "
+                       "between its vias")
+        elif narrow > 0:
+            log.append(f"! {net}: {amps:g} A needs {need:.2f} mm ({basis}), but between its vias the zone "
+                       f"narrows to about {narrow:.2f} mm")
+        else:
+            log.append(f"! {net}: {amps:g} A needs {need:.2f} mm ({basis}), but its vias are not on one "
+                       "piece of copper")
+    return out
+
+
 def strip_old_zones(text, layer, nets):
     """Remove existing zones of `nets` on `layer` (returns new text, count)."""
     out, i, removed = [], 0, 0
@@ -931,17 +1023,29 @@ class Result:
     holes: list = field(default_factory=list)
     params: dict = field(default_factory=dict)  # gap, edge, ... as used
     keepouts: list | None = None                 # None: keepouts not used
+    currents: dict | None = None                 # None: no currents given (see check_currents)
 
 
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
-            include_smd=False, plain=False, progress=None, smooth=True, keepouts=False) -> Result:
+            include_smd=False, plain=False, progress=None, smooth=True, keepouts=False,
+            currents=None, copper_um=None, temp_rise=10.0) -> Result:
     """Partition only; result.board_text is None. Raises ValueError on unusable input.
     keepouts=True leaves the layer's copper-pour keepout areas free: they are
-    cut out of the board outline before partitioning."""
+    cut out of the board outline before partitioning.
+    currents={net: amps} also checks that each of those zones is wide enough
+    for its current (see check_currents); the zones themselves do not change.
+    copper_um: copper thickness of the layer, by default from the board's
+    stackup, else 35."""
     log = []
     nets = list(dict.fromkeys(nets))
     if len(nets) < 2:
         raise ValueError("Select at least two nets.")
+    currents = dict(currents or {})
+    unknown = [n for n in currents if n not in nets]
+    if unknown:
+        raise ValueError(f"A current is given for {', '.join(unknown)}, which is not among the nets to split.")
+    if any(not a > 0 for a in currents.values()) or not temp_rise > 0 or (copper_um is not None and not copper_um > 0):
+        raise ValueError("Currents, copper thickness and temperature rise have to be above 0.")
     board = parse_sexpr(text)
     if layer not in copper_layers(board):
         raise ValueError(f"Layer {layer} not in board ({', '.join(copper_layers(board))}).")
@@ -973,15 +1077,22 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         l.startswith("!") and "keepout" in l for l in log)
     params = {"gap": gap, "edge": edge, "min_neck": min_neck, "res": res,
               "include_smd": include_smd, "plain": plain, "smooth": smooth}
-    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas)
+    checked = None
+    if currents:
+        um = copper_um or copper_thickness(board, layer) or 35.0
+        checked = check_currents(regions, seeds, currents, log, holes, gap, copper_um=um,
+                                 temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"))
+        ok = ok and all(c["ok"] for c in checked.values())
+        params.update(copper_um=um, temp_rise=temp_rise)
+    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked)
 
 
 def process(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, keep_old=False, progress=None, smooth=True,
-            keepouts=False) -> Result:
+            keepouts=False, currents=None, copper_um=None, temp_rise=10.0) -> Result:
     """Full pipeline on board text: compute() + write the zones into the text."""
     r = compute(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, progress, smooth,
-                keepouts)
+                keepouts, currents, copper_um, temp_rise)
     if not keep_old:
         text, n_old = strip_old_zones(text, layer, set(nets))
         if n_old:
@@ -1006,6 +1117,7 @@ def summary(result: Result) -> dict:
         "log": list(result.log),
         # only when asked for, so the default output stays as before
         **({"keepouts": len(result.keepouts)} if result.keepouts is not None else {}),
+        **({"currents": result.currents} if result.currents is not None else {}),
     }
 
 
@@ -1299,6 +1411,13 @@ def main(argv=None):
                          "--gap/--edge then act as minimums")
     ap.add_argument("--keepouts", action="store_true",
                     help="leave the layer's keepout areas (no copper pour) free")
+    ap.add_argument("--current", nargs="+", metavar="NET=AMPS",
+                    help="also check that these zones are wide enough for their current, e.g. +5V=3 "
+                         "(IPC-2221; the zones do not change)")
+    ap.add_argument("--copper-um", type=float, metavar="UM",
+                    help="with --current: copper thickness of the layer [um] (default: the board's stackup, else 35)")
+    ap.add_argument("--temp-rise", type=float, default=10.0, metavar="K",
+                    help="with --current: allowed temperature rise [K] (default 10)")
     ap.add_argument("--report", nargs="?", const=True, metavar="HTML",
                     help="also write an HTML report (default: <out>_report.html)")
     ap.add_argument("--out", help="output board (default: <board>_splitplane.kicad_pcb)")
@@ -1321,6 +1440,7 @@ def main(argv=None):
     try:
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
+                    currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
                     progress=lambda i, n: print(f"  routing order {i + 1}/{n}", end="\r", file=sys.stderr))
     except ValueError as e:
         sys.exit(f"error: {e}")
@@ -1363,7 +1483,8 @@ def _main_json(ap, a):
     gap, edge, notes = _gap_edge(a)
     try:
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
-                    a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts)
+                    a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
+                    currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise)
     except ValueError as e:
         _print_json({"ok": False, "error": str(e)})
         return 1

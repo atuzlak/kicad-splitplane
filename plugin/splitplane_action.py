@@ -170,6 +170,14 @@ def run_dialog(board):
         grid.Add(params[key])
     side.Add(grid, 0, wx.EXPAND | wx.TOP, 8)
 
+    # Optional: currents per net, e.g. "+5V=3, +3V3=1.5". Only adds a check.
+    side.Add(wx.StaticText(panel, label="Currents [A], optional:"), 0, wx.TOP, 8)
+    currents = wx.TextCtrl(panel)
+    currents.SetHint("e.g. +5V=3, +3V3=1.5")
+    currents.SetToolTip("Checks that each of these zones is wide enough for its current "
+                        "(IPC-2221). The zones themselves do not change.")
+    side.Add(currents, 0, wx.EXPAND | wx.TOP, 2)
+
     flags = {}
     for key, text_, default in [
             ("include_smd", "Use SMD pads as stand-in vias", False),
@@ -257,7 +265,8 @@ def run_dialog(board):
             raise ValueError("Parameters must be numbers.")
         return (layer.GetStringSelection(), nets, num,
                 flags["include_smd"].GetValue(), flags["plain"].GetValue(), flags["smooth"].GetValue(),
-                flags["rules"].GetValue(), flags["keepouts"].GetValue())
+                flags["rules"].GetValue(), flags["keepouts"].GetValue(),
+                sp.parse_currents(currents.GetValue()))
 
     def set_busy(busy):
         state["busy"] = busy
@@ -272,7 +281,7 @@ def run_dialog(board):
         except ValueError as e:
             error(str(e))
             return
-        lay, nets, num, smd, plain, smooth, rules, keepouts = key
+        lay, nets, num, smd, plain, smooth, rules, keepouts, amps = key
         gap, edge, notes = num["gap"], num["edge"], []
         if rules:
             # The saved project file: save the board first after changing the rules.
@@ -291,7 +300,7 @@ def run_dialog(board):
             try:
                 r = sp.compute(board_text, lay, nets, gap, edge, num["min_neck"],
                                num["res"], smd, plain, progress=progress, smooth=smooth,
-                               keepouts=keepouts)
+                               keepouts=keepouts, currents=amps)
             except Exception as e:  # shown in the dialog
                 wx.CallAfter(done, None, e)
             else:

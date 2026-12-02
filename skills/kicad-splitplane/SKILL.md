@@ -46,7 +46,9 @@ Both give the same result: `ok`, per-net `zones` (`parts`, `area_mm2`,
    (`<board>.kicad_pro`), add `use_rules=True` so gap and edge follow its
    design rules. If it has keepout areas (antenna, mounting holes), add
    `keepouts=True`. For a summary the user can read or print, add
-   `report=True`. It writes
+   `report=True`. If the user tells you how much current a net carries, add
+   `currents={"+5V": 3}`: the tool then also checks that the zone is wide
+   enough for it (never guess a current). It writes
    `<board>_splitplane.kicad_pcb`, a preview `<board>_splitplane.png` and
    project copies (`.kicad_pro`/`.kicad_prl`). The input board is never
    changed. Show the user the preview PNG if you can.
@@ -69,6 +71,7 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 | `pad/via at (x, y) is not connected to its zone` | That pad or via will not connect after filling. | Move the via, or reduce `gap`. |
 | `zone runs over a NET pad/via at (x, y)` | A zone overlaps another supply's copper. | Move that via, or reduce `gap`. |
 | Islands after a run with `plain=True` | Plain mode does not connect the vias. | Run again without `plain`. |
+| `NET: I A needs W mm (...), but between its vias the zone narrows to about X mm` | With `currents`: the zone is thinner than IPC-2221 asks for that current. | Move vias to give the zone room, or accept it if the current is a short peak. The estimate is on the safe side for a plane. Check the copper thickness (`copper_um`): inner layers are often 17.5 µm. |
 | `via/pad at (x, y) lies in a keepout area` | With `keepouts=True`: a via of the net sits where copper pours are forbidden. | Move the via out of the keepout, or check the keepout's layers in KiCad. |
 
 Errors (no result, `ok: false` with `error`):
@@ -96,6 +99,9 @@ Errors (no result, `ok: false` with `error`):
 | `use_rules` | false | Gap and edge from the design rules in `<board>.kicad_pro` (net class clearances, minimum clearance, copper-to-edge); given gap/edge are minimums. Custom `.kicad_dru` rules are not read (the log notes it) |
 | `keepouts` | false | Leave the layer's keepout areas (no copper pour) free; zones go around them |
 | `report` | false | Also write `<out>_report.html` (preview, zones, warnings, settings) |
+| `currents` | none | `{net: amperes}`: also check that these zones are wide enough for their current (IPC-2221). Adds log lines and `currents` to the result; the zones do not change |
+| `copper_um` | stackup, else 35 | With `currents`: copper thickness of the layer in µm |
+| `temp_rise` | 10 | With `currents`: allowed temperature rise in K |
 
 ## Good to know
 

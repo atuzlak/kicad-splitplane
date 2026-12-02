@@ -140,12 +140,14 @@ has not been posed or classified.
    nets? What is the smallest board on which every order fails?
 5. **Currents.** The weighted and the electrical version above: per-net
    widths from the current, and the split with the smallest voltage drop.
+   (Since 0.7.0 the tool can check a finished split against a current per
+   net, `--current`; the split itself does not use the currents.)
 
 ## 6. How well kicad-splitplane does today
 
 Measured on version 0.6.0 with its default settings (gap 0.5 mm, minimum
-width 1.0 mm, 0.5 mm grid); the real boards also with the two fixes described
-in 6.5. "Solved" means the tool's own check passes with no
+width 1.0 mm, 0.5 mm grid); the real boards also on version 0.7.0, which
+has the two fixes described in 6.5. "Solved" means the tool's own check passes with no
 warning: one connected zone per net that reaches all of its vias, no zone over
 a foreign pad, no neck under the minimum width.
 
@@ -244,10 +246,10 @@ arcs in the older file format, line ends that do not meet exactly, outlines
 drawn inside a footprint, circles, curves. On 6 more boards it crashed in the
 border straightening, and one ran into a 10-minute limit.
 
-**With two fixes** made during this work (keep the unstraightened outline
+**Version 0.7.0** has two fixes made during this work (keep the unstraightened outline
 when straightening fails; a second outline reader that is used only when the
 first one fails, and that refuses an outline with fewer than 95% of the
-board's pads inside), 122 of the 126 boards give a result. Three outlines
+board's pads inside). With them, 122 of the 126 boards give a result. Three outlines
 remain unreadable, and on one board a chosen net has no via on the layer.
 300 generated boards and the boards that already worked come out identical
 with and without the fixes.
