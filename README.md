@@ -120,7 +120,7 @@ Each release is published to the [MCP Registry](https://registry.modelcontextpro
 3. **Split.** Every pad and via keeps a ring of its own net around it. Every other grid cell goes to the nearest spine, measured around obstacles rather than through them, i.e. a Voronoi diagram of the spines instead of the vias. A region grown from one connected spine is connected. The borders are then simplified together (so neighbours keep a shared border) and bent into 0°/45°/90° segments, keeping the exact grid border only around pads where the smooth one would cut a pad ring. The regions are clipped to the outline, shrunk by half the gap and written as KiCad zones.
 4. **Check.** The tool estimates what KiCad will actually fill (zone minus clearance around other nets' copper) and warns about zones running over another supply's pad, pads/vias cut off from their zone, copper split by rows of pads, and necks narrower than `--min-neck`.
 
-If a via is completely enclosed by other nets, no continuous split exists. The tool reports it and suggests where to move it:
+If the tool finds no way to reach a via, it reports it and suggests where to move it. It cannot tell whether a split exists that it did not find (see [Open problem](#open-problem)).
 
 ```
 ! 5V: via at (87.59, 56.06) is trapped by other nets -> move it to ~(92.60, 65.46) (10.6 mm fanout)
@@ -156,6 +156,15 @@ sp.write_report("report.html", r, "board.kicad_pcb")
 - Keepout areas are only respected with `--keepouts`; the edge clearance is also kept from them. Design rules are read from the saved project file, so save the board after changing them.
 - Zones are written as outlines without holes. Smaller zones get a higher priority so an enclosed island still fills; check the order in KiCad's Zone Manager.
 - The command line tool is tested with KiCad 10 files; KiCad 7–9 net syntax is supported too. The plugin needs KiCad 9 or newer. Arcs in the outline are approximated, blind/buried vias are handled roughly.
+
+## Open problem
+
+The tool is a heuristic: when it fails, it cannot say whether the board has no split or whether it did not find one. The geometric problem underneath (one tree per net through all its vias, with a minimum width and a gap, among obstacles; or a proof that there is none) does not seem to have been studied in this form.
+
+- [docs/split-plane-problem.md](docs/split-plane-problem.md): the formal statement, what is known, open questions, and how well the tool does.
+- [bench/](bench/): the benchmark behind those numbers. `bench/splitbench.py` generates boards with a known valid split and random boards, `bench/realboards.py` runs the tool on open-source boards from GitHub.
+
+In short: 98% of the test boards with a known split are solved when there is about three times the minimum width of room, 73% when there is twice.
 
 ## Tests
 

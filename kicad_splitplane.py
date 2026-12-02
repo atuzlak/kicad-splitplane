@@ -52,6 +52,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 from shapely import contains_xy
 from shapely.affinity import rotate, translate
+from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
@@ -134,6 +135,8 @@ def collect_seeds(board, layer, nets, include_smd=False):
             seeds.append((float(at[1]), float(at[2]), name))
     for fp in children(board, "footprint"):
         fp_at = child(fp, "at")
+        if fp_at is None:                                # no position in the file: cannot place its pads
+            continue
         for pad in children(fp, "pad"):
             if len(pad) < 3 or pad[2] not in ("thru_hole", "smd"):
                 continue
@@ -190,6 +193,8 @@ def collect_holes(board, layer) -> list[Hole]:
                           net_name(child(v, "net"), table)))
     for fp in children(board, "footprint"):
         fp_at = child(fp, "at")
+        if fp_at is None:
+            continue
         for pad in children(fp, "pad"):
             if len(pad) < 4 or pad[2] not in ("thru_hole", "np_thru_hole") or child(pad, "size") is None:
                 continue
@@ -236,6 +241,19 @@ def list_nets(text: str) -> list[tuple[str, int, int]]:
 
 
 def board_outline(board):
+    """Polygon of the board from Edge.Cuts. Outlines the simple reader cannot
+    close (see _outline_thorough) go to the thorough one; a board the simple
+    reader handles gets exactly the outline it always got."""
+    try:
+        return _outline_simple(board)
+    except (ValueError, TypeError):
+        outline = _outline_thorough(board)
+        if outline is None:
+            raise ValueError("Could not build a closed board outline from Edge.Cuts.") from None
+        return outline
+
+
+def _outline_simple(board):
     """Polygon from Edge.Cuts (lines, rects, polys, arcs approximated by 2 chords)."""
     def xy(n):
         return float(n[1]), float(n[2])
@@ -257,6 +275,133 @@ def board_outline(board):
     if not polys:
         raise ValueError("Could not build a closed board outline from Edge.Cuts.")
     return max(polys, key=lambda p: p.area)
+
+
+def _arc_points(start, mid, end, step=math.radians(5)):
+    """Points along the arc from start through mid to end."""
+    (ax, ay), (bx, by), (cx, cy) = start, mid, end
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:                                   # the three points are in line
+        return [start, end]
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    a0, a1, a2 = (math.atan2(y - uy, x - ux) for x, y in (start, mid, end))
+    sweep = (a2 - a0) % (2 * math.pi)
+    if (a1 - a0) % (2 * math.pi) > sweep:                # mid is on the other way round
+        sweep -= 2 * math.pi
+    n = max(2, math.ceil(abs(sweep) / step))
+    return [start] + [(ux + r * math.cos(a0 + sweep * i / n), uy + r * math.sin(a0 + sweep * i / n))
+                      for i in range(1, n)] + [end]
+
+
+def _edge_shapes(board, sign):
+    """Everything drawn on Edge.Cuts, on the board and inside footprints, as
+    (closed, points). sign: turning sense of arcs in the KiCad 5 format."""
+    def on_edge(g):
+        lay = child(g, "layer")
+        return lay is not None and len(lay) > 1 and lay[1] == "Edge.Cuts"
+
+    def xy(n):
+        return float(n[1]), float(n[2])
+
+    def shape(g, kind):
+        if kind == "line":
+            return False, [xy(child(g, "start")), xy(child(g, "end"))]
+        if kind == "rect":
+            (x0, y0), (x1, y1) = xy(child(g, "start")), xy(child(g, "end"))
+            return True, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        if kind == "poly":
+            return True, [xy(q) for q in children(child(g, "pts"), "xy")]
+        if kind == "circle":
+            (cx, cy), (ex, ey) = xy(child(g, "center")), xy(child(g, "end"))
+            r = math.hypot(ex - cx, ey - cy)
+            return True, [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+                          for a in range(0, 360, 5)]
+        if kind == "curve":                              # cubic Bezier
+            p = [xy(q) for q in children(child(g, "pts"), "xy")]
+            return False, [tuple(sum(c * q[k] for c, q in zip(((1 - t) ** 3, 3 * t * (1 - t) ** 2,
+                                                                3 * t * t * (1 - t), t ** 3), p))
+                                 for k in (0, 1)) for t in (i / 16 for i in range(17))]
+        if child(g, "mid") is not None:                  # arc through three points (KiCad 6+)
+            return False, _arc_points(*(xy(child(g, k)) for k in ("start", "mid", "end")))
+        (cx, cy), (px, py) = xy(child(g, "start")), xy(child(g, "end"))   # KiCad 5: centre, start, angle
+        total = sign * math.radians(float(child(g, "angle")[1]))
+        n = max(2, math.ceil(abs(total) / math.radians(5)))
+        return False, [(cx + (px - cx) * math.cos(total * i / n) - (py - cy) * math.sin(total * i / n),
+                        cy + (px - cx) * math.sin(total * i / n) + (py - cy) * math.cos(total * i / n))
+                       for i in range(n + 1)]
+
+    shapes = []
+    for owner, prefix, fp_at in ([(board, "gr_", None)]
+                                 + [(fp, "fp_", child(fp, "at")) for name in ("footprint", "module")
+                                    for fp in children(board, name)]):
+        if prefix == "fp_" and fp_at is None:
+            continue
+        for kind in ("line", "rect", "poly", "circle", "curve", "arc"):
+            for g in children(owner, prefix + kind):
+                if not on_edge(g):
+                    continue
+                try:
+                    closed, pts = shape(g, kind)
+                except (TypeError, ValueError, IndexError):
+                    continue                             # a drawing this reader does not know
+                if fp_at is not None:
+                    pts = [_pad_abs(fp_at, (None, x, y)) for x, y in pts]
+                shapes.append((closed, pts))
+    return shapes
+
+
+def _outline_thorough(board):
+    """Board outline for what the simple reader cannot close: line ends that
+    miss each other by a little, arcs of the KiCad 5 format, circles, curves
+    and outlines drawn inside a footprint. Closed shapes inside the board
+    are cut out. An outline is only accepted if at least 95 % of the board's
+    pads and vias lie inside it (a wrong outline is worse than none).
+    None if there is no such outline."""
+    from scipy.spatial import cKDTree
+    copper = [(float(at[1]), float(at[2])) for at in (child(v, "at") for v in children(board, "via")) if at]
+    for name in ("footprint", "module"):
+        for fp in children(board, name):
+            fp_at = child(fp, "at")
+            if fp_at is not None:
+                copper += [_pad_abs(fp_at, at) for at in (child(q, "at") for q in children(fp, "pad")) if at]
+    copper = np.array(copper).reshape(-1, 2)
+    for tol in (0.002, 0.02, 0.1):                       # how far line ends may miss each other
+        for sign in (1, -1):
+            shapes = _edge_shapes(board, sign)
+            rings = [Polygon(pts).buffer(0) for closed, pts in shapes if closed and len(pts) >= 3]
+            paths = [list(pts) for closed, pts in shapes if not closed and len(pts) >= 2]
+            if paths:
+                ends = np.array([q for pts in paths for q in (pts[0], pts[-1])])
+                group = list(range(len(ends)))
+
+                def root(i):
+                    while group[i] != i:
+                        group[i] = group[group[i]]
+                        i = group[i]
+                    return i
+                for i, j in cKDTree(ends).query_pairs(tol):
+                    group[root(i)] = root(j)
+                roots = np.array([root(i) for i in range(len(ends))])
+                for k, pts in enumerate(paths):          # ends that belong together meet in one point
+                    pts[0] = tuple(ends[roots == roots[2 * k]].mean(axis=0))
+                    pts[-1] = tuple(ends[roots == roots[2 * k + 1]].mean(axis=0))
+                lines = [LineString(pts) for pts in paths if LineString(pts).length > 0]
+                rings += [Polygon(q.exterior) for q in polygonize(unary_union(lines))] if lines else []
+            rings = [q for q in rings if not q.is_empty and q.area > 1e-6]
+            if not rings:
+                continue
+            outer = max(_parts(unary_union(rings)), key=lambda q: q.area)
+            outer = Polygon(outer.exterior)
+            if len(copper) and contains_xy(outer.buffer(0.5), copper[:, 0], copper[:, 1]).mean() < 0.95:
+                continue
+            holes = [q for q in rings if q.area < outer.area and outer.contains(q)
+                     and q.distance(outer.exterior) > 1e-6]
+            if holes:
+                outer = max(_parts(outer.difference(unary_union(holes))), key=lambda q: q.area)
+            return outer
+    return None
 
 
 def _on_layer(node, layer) -> bool:
@@ -641,21 +786,27 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
         return raw
     limit = _defects(raw, keep, holes, gap, min_neck)
     for tol in tolerances:
-        simple = coverage_simplify([cells[n] for n in nets], tolerance=tol, simplify_boundary=False)
-        cover = {n: _octilinear(g) for n, g in zip(nets, simple)}
-        area = Polygon()
-        for _ in range(3):
-            cover = _clean_cover(cover, keep)
-            cand = shrink(cover)
-            spots = [p for p in _bad_spots(cand, keep, holes, gap) if not area.contains(p)]
-            if not spots:
-                break
-            area = area.union(unary_union([_octagon(p, patch) for p in spots]))
-            cover = {n: _polygons(cover[n].difference(area).union(exact[n].intersection(area)))
-                     for n in nets}
-        cand = shrink(_clean_cover(cover, keep, area.buffer(1.0)))
-        if _defects(cand, keep, holes, gap, min_neck) <= limit:
-            return cand
+        try:
+            simple = coverage_simplify([cells[n] for n in nets], tolerance=tol, simplify_boundary=False)
+            cover = {n: _octilinear(g) for n, g in zip(nets, simple)}
+            area = Polygon()
+            for _ in range(3):
+                cover = _clean_cover(cover, keep)
+                cand = shrink(cover)
+                spots = [p for p in _bad_spots(cand, keep, holes, gap) if not area.contains(p)]
+                if not spots:
+                    break
+                area = area.union(unary_union([_octagon(p, patch) for p in spots]))
+                cover = {n: _polygons(cover[n].difference(area).union(exact[n].intersection(area)))
+                         for n in nets}
+            cand = shrink(_clean_cover(cover, keep, area.buffer(1.0)))
+            if _defects(cand, keep, holes, gap, min_neck) <= limit:
+                return cand
+        except GEOSException:
+            # A smoothed outline can come out degenerate (typically around a
+            # trapped via) and fail inside GEOS. Then this level is not used;
+            # the exact grid outline below is always available.
+            continue
     return raw
 
 
