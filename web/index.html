@@ -56,6 +56,8 @@ table { border-collapse: collapse; width: 100%; font-size: 0.93em; margin: 0 0 1
 th, td { text-align: left; padding: 0.4em 0.6em; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
 td:first-child { white-space: nowrap; }
 .ui td:first-child { font-family: inherit; font-size: inherit; font-weight: 600; }
+.results td:first-child { font-family: inherit; font-size: inherit; white-space: normal; width: 46%; }
+.results td:nth-child(2) { white-space: nowrap; }
 
 .crumb { font-size: 0.9em; color: #666; }
 .crumb a { color: #666; }
@@ -142,6 +144,7 @@ footer a { color: #666; }
       </ul></li>
     <li><a href="#agents">AI agents (MCP)</a></li>
     <li><a href="#how">How it works</a></li>
+    <li><a href="#open">Open problem</a></li>
     <li><a href="#faq">Questions</a></li>
     <li><a href="#notes">Good to know</a></li>
     <li><a href="#changes">Changes</a></li>
@@ -306,19 +309,65 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 <ol>
   <li><strong>Read the board.</strong> All vias and through-hole pads of the chosen nets on the layer, the board outline, and every other via, pad and hole with its real size. Other nets' copper is an obstacle: a zone has to keep its clearance to it.</li>
   <li><strong>Connect each net.</strong> The vias of each net are joined by a tree of 45° paths that keep away from other nets, never squeeze between pins where no copper fits, and avoid narrow passages. All orders of the nets are tried and the best one wins.</li>
-  <li><strong>Split.</strong> Every pad keeps a ring of its own net. The rest of the layer goes to the nearest path, measured around obstacles. A region grown from one connected path is itself connected, so no net breaks into islands.</li>
-  <li><strong>Clean up and check.</strong> The borders are straightened into 0°/45°/90° segments, but only where that does not cut a pad or create a neck. Finally the tool estimates what KiCad will actually fill and reports anything that would not work.</li>
+  <li><strong>Split.</strong> Every pad keeps a ring of its own net. The rest of the layer goes to the nearest path, measured around obstacles. A region grown from one connected path is itself connected, so every net starts out as one piece.</li>
+  <li><strong>Clean up and check.</strong> The borders are pulled back to leave the gap and straightened into 0°/45°/90° segments, but only where that does not cut a pad or create a neck. In a tight spot this can still leave a zone too thin or cut it in two, so finally the tool estimates what KiCad will actually fill and reports anything that would not work.</li>
 </ol>
 <figure>
   <img src="img/obstacles.png" width="1560" height="624" alt="Two previews of a test board with five supplies and a long pin header across the middle. Left: raw grid outlines with staircase borders. Right: the same split with straight 0, 45 and 90 degree borders. In both, the VDDA zone goes around the end of the pin header instead of between its pins.">
   <figcaption>Test board with five supplies and a pin header (grey) across the middle. VDDA, which has vias on both sides, goes around the end of the header instead of squeezing between its pins. Left: raw grid outlines, right: smoothed.</figcaption>
 </figure>
 
+<h2 id="open">Open problem</h2>
+<p>kicad-splitplane is a heuristic. It usually finds a split, but when it fails it cannot tell whether the board has no split or whether it just did not find one. To my knowledge nobody can: the geometric problem underneath does not seem to have been studied in this form. If you work on computational geometry, routing or design automation, this section is for you.</p>
+
+<h3>The problem</h3>
+<p>Given are the board outline, the pads and vias as disks (each belongs to one of <var>k</var> supply nets or is an obstacle), a minimum copper width <var>w</var> and a gap <var>g</var>.</p>
+<p class="note">Find one tree per net that touches every via of that net, with any two trees at least <var>w</var>&nbsp;+&nbsp;<var>g</var> apart, and every tree at least <var>w</var>/2 plus the clearance away from the pads of other nets and from the board edge. Or prove that there are no such trees.</p>
+<p>Thickening each tree by <var>w</var>/2 gives one connected zone per net that is at least <var>w</var> wide; growing the zones until they meet fills the layer. The optimisation version asks for the largest <var>w</var> that still has a solution. With a different <var>w</var> for every net, taken from the current it carries, this becomes the question of current capacity.</p>
+
+<h3>What is known</h3>
+<ul>
+  <li><strong>With zero width there is always a solution</strong>, for any number of nets and any placement, because a tree does not cut the plane in two. So a board is never unsolvable for a topological reason, only because some passage is too narrow for everything that has to go through it.</li>
+  <li><strong>If it is fixed on which side of every foreign pad each net passes, the problem is classical.</strong> Single-layer routing with wire widths is decided efficiently, with a proof when there is no solution (Cole and Siegel 1984, Leiserson and Maley 1985). The hard part is choosing the sides.</li>
+  <li><strong>Graph versions with a free choice are NP-hard</strong>, already for two nets. The geometric version above is unclassified.</li>
+  <li><strong>The method used here is a known heuristic.</strong> A path per net that is then grown into a plane appears in a Mentor Graphics patent from 2006 and in recent papers on package power planes, two of which call automatic plane generation an open problem. None of them can tell "impossible" from "not found".</li>
+</ul>
+
+<h3>How well the tool does today</h3>
+<p>Version 0.6.0 with the default settings (minimum width 1&nbsp;mm, gap 0.5&nbsp;mm); the real boards with two fixes made since, so that more board outlines can be read. "Solved" means that the tool's own check passes without a warning.</p>
+<table class="results">
+  <thead><tr><th>Test boards</th><th>Boards</th><th>Solved</th></tr></thead>
+  <tbody>
+    <tr><td>A split exists, room about 3× the minimum width</td><td>1,800 boards</td><td>98% solved (95% with 6 nets)</td></tr>
+    <tr><td>A split exists, room only 2× the minimum width</td><td>1,800 boards</td><td>73% solved (60% with 6 nets)</td></tr>
+    <tr><td>A split exists, partial walls of other nets' vias</td><td>1,600 boards</td><td>93% solved</td></tr>
+    <tr><td>Random, each net's vias in clusters (unknown whether a split exists)</td><td>1,500 boards</td><td>47% solved (89% with 2 nets, 13% with 6)</td></tr>
+    <tr><td>Random, all nets mixed (unknown whether a split exists)</td><td>1,500 boards</td><td>26% solved</td></tr>
+    <tr><td>Real open-source boards from GitHub</td><td>122 boards</td><td>11% pass without a warning; 93% of all supply vias are joined to their net's zone</td></tr>
+  </tbody>
+</table>
+<p>On the 5,200 boards where a split provably exists, the tool never failed to connect the vias. Every failure came from the step after that: the border between two zones is put halfway between a net's path and its neighbour, and in a tight passage halfway leaves a zone thinner than the minimum width, or cuts it. A finer grid or other routing orders repair only a small part of these failures.</p>
+<figure>
+  <img src="img/open-problem.png" width="1560" height="598" alt="Two previews of a test board with three supply nets. Left: a valid split, where the net V2 reaches around a via of V1. Right: the result of kicad-splitplane, where V2 takes the direct line between two vias of V1 and is pinched off there, marked by a red circle.">
+  <figcaption>A test board with a valid split (left) that the tool does not find (right). V2 is routed first and takes the direct line between two V1 vias. Once those vias have their copper ring, the passage closes and V2 is in two pieces.</figcaption>
+</figure>
+<p>On real boards the strict goal is rarely met, by anyone. On 45 boards whose designer had split the same layer by hand, the tool joins 92% of the supply vias to their net's zone and the hand-drawn copper 84%, but the hand-drawn copper has fewer thin spots, and only 3 of the hand-made splits pass the strict check (the tool: 4). Designers join most vias through the plane and connect the rest elsewhere. That speaks for the optimisation version of the problem.</p>
+
+<h3>Open questions</h3>
+<ol>
+  <li><strong>Complexity.</strong> Is the problem NP-hard? Already for two nets? Is it polynomial for a fixed number of nets?</li>
+  <li><strong>Certificates.</strong> When there is no split, is there a short proof of that?</li>
+  <li><strong>Algorithms.</strong> An exact algorithm that is practical for 2 to 8 nets and a few hundred vias, or one that always finds a split within a guaranteed factor of the widest possible.</li>
+  <li><strong>Routing one net at a time.</strong> How much worse than the best split can it be, over all orders of the nets?</li>
+  <li><strong>Currents.</strong> Per-net widths from the current, and the split with the smallest voltage drop.</li>
+</ol>
+<p>The <a href="https://github.com/atuzlak/kicad-splitplane/blob/main/docs/split-plane-problem.md">full problem statement</a> has the formal definitions, the references and all results. The <a href="https://github.com/atuzlak/kicad-splitplane/tree/main/bench">benchmark</a> reproduces every number from fixed seeds. If you want to work on this, or know work I have missed, write me at <a href="mailto:atuzlak@ethz.ch">atuzlak@ethz.ch</a>.</p>
+
 <h2 id="faq">Questions</h2>
 <h3>How do I put several voltages on one inner layer in KiCad?</h3>
 <p>Draw one copper zone per supply net on that layer, so that each zone contains all vias of its net and none of the others. kicad-splitplane computes those outlines from where your vias are and writes the zones into the board: in KiCad open it from the toolbar, pick the layer and the nets, press Preview and Apply.</p>
 <h3>Why does my split power plane break into islands?</h3>
-<p>A split by nearest via (a Voronoi diagram) cuts a net apart whenever another supply's vias lie between its vias, and KiCad then removes or isolates the pieces when filling. kicad-splitplane first connects each net's vias with a path and splits the layer around those paths, so every net stays one piece. A via that no continuous zone can reach is reported with a position to move it to.</p>
+<p>A split by nearest via (a Voronoi diagram) cuts a net apart whenever another supply's vias lie between its vias, and KiCad then removes or isolates the pieces when filling. kicad-splitplane first connects each net's vias with a path and splits the layer around those paths, which keeps every net in one piece wherever there is room for it. Where there is not, it says so: a via that no continuous zone can reach is reported with a position to move it to, and so is a zone that comes out too thin or in two pieces.</p>
 <h3>Which KiCad versions does it work with? Do I need KiCad installed?</h3>
 <p>The plugin needs KiCad 9 or newer (it uses the KiCad API) and is installed from KiCad's Plugin and Content Manager. The command-line tool and the Python library read <code>.kicad_pcb</code> files from KiCad 7 to 10 and don't need KiCad at all.</p>
 <h3>Does it follow my design rules and keepout areas?</h3>
