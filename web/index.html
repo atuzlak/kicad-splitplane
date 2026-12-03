@@ -343,9 +343,10 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 <h3>What is known</h3>
 <ul>
   <li><strong>With zero width there is always a solution</strong>, for any number of nets and any placement, because a tree does not cut the plane in two. So a board is never unsolvable for a topological reason, only because some passage is too narrow for everything that has to go through it.</li>
-  <li><strong>If it is fixed on which side of every foreign pad each net passes, the problem is classical.</strong> Single-layer routing with wire widths is decided efficiently, with a proof when there is no solution (Cole and Siegel 1984, Leiserson and Maley 1985). The hard part is choosing the sides.</li>
-  <li><strong>Graph versions with a free choice are NP-hard</strong>, already for two nets. The geometric version above is unclassified.</li>
-  <li><strong>The method used here is a known heuristic.</strong> A path per net that is then grown into a plane appears in a Mentor Graphics patent from 2006 and in recent papers on package power planes, two of which call automatic plane generation an open problem. None of them can tell "impossible" from "not found".</li>
+  <li><strong>If it is fixed on which side of every foreign pad each net passes, the problem is classical.</strong> Single-layer routing with wire widths is decided efficiently, with a proof when there is no solution (<a href="https://doi.org/10.1109/SFCS.1984.715902">Cole and Siegel 1984</a>, <a href="https://doi.org/10.1145/22145.22153">Leiserson and Maley 1985</a>). The hard part is choosing the sides.</li>
+  <li><strong>The closest geometric relatives each lack one ingredient.</strong> The coloured non-crossing Steiner forest (<a href="https://arxiv.org/abs/1509.05681">Bereg, Fleszar, Kindermann, Pupyrev, Spoerhase and Wolff 2015</a>) has many terminals per colour and a free choice of sides, but no width and no obstacles, so a solution always exists and they ask for the shortest. Thick non-crossing paths (<a href="https://doi.org/10.1145/1247069.1247079">Polishchuk and Mitchell 2007</a>) have widths and a free choice, but only two ends per path; they are NP-hard in general.</li>
+  <li><strong>Graph versions with a free choice are NP-hard</strong>, already for two nets (<a href="https://arxiv.org/abs/1002.2580">Gray, Kammer, Löffler and Silveira</a>). The geometric version above is unclassified.</li>
+  <li><strong>The method used here is a known heuristic.</strong> A path per net that is then grown into a plane appears in <a href="https://patents.google.com/patent/US7124390B2/en">a Mentor Graphics patent from 2006</a> and in recent papers on package power planes (<a href="https://arxiv.org/abs/2210.16314">Liao et al. 2022</a>, <a href="https://doi.org/10.1145/3649329.3657315">Lin et al. 2024</a>, <a href="https://doi.org/10.1109/TCAD.2025.3577971">Liang et al. 2026</a>), two of which call automatic plane generation an open problem. None of them can tell "impossible" from "not found".</li>
 </ul>
 
 <h3>How well the tool does today</h3>
@@ -376,7 +377,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
   <li><strong>Routing one net at a time.</strong> How much worse than the best split can it be, over all orders of the nets?</li>
   <li><strong>Currents.</strong> Per-net widths from the current, and the split with the smallest voltage drop.</li>
 </ol>
-<p>The <a href="https://github.com/atuzlak/kicad-splitplane/blob/main/docs/split-plane-problem.md">full problem statement</a> has the formal definitions, the references and all results. The <a href="https://github.com/atuzlak/kicad-splitplane/tree/main/bench">benchmark</a> reproduces every number from fixed seeds. If you want to work on this, or know work I have missed, write me at <a href="mailto:atuzlak@ethz.ch">atuzlak@ethz.ch</a>.</p>
+<p>The <a href="https://github.com/atuzlak/kicad-splitplane/blob/main/docs/split-plane-problem.md">full problem statement</a> has the formal definitions, the full list of references and all results. The <a href="https://github.com/atuzlak/kicad-splitplane/tree/main/bench">benchmark</a> reproduces every number from fixed seeds. If you want to work on this, or know work I have missed, write me at <a href="mailto:atuzlak@ethz.ch">atuzlak@ethz.ch</a>.</p>
 
 <h2 id="faq">Questions</h2>
 <h3>How do I put several voltages on one inner layer in KiCad?</h3>
