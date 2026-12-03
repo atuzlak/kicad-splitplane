@@ -72,6 +72,7 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 | `zone runs over a NET pad/via at (x, y)` | A zone overlaps another supply's copper. | Move that via, or reduce `gap`. |
 | Islands after a run with `plain=True` | Plain mode does not connect the vias. | Run again without `plain`. |
 | `NET: I A needs W mm (...), but between its vias the zone narrows to about X mm` | With `currents`: the zone is thinner than IPC-2221 asks for that current. | Move vias to give the zone room, or accept it if the current is a short peak. The estimate is on the safe side for a plane. Check the copper thickness (`copper_um`): inner layers are often 17.5 µm. |
+| `zones grown width first (...)` or `paths routed again with a wider berth, zones grown width first (...)` | Not a warning: the first split had warnings, the tool tried again by itself and this split is the better one. | Nothing. The warnings that are still listed are the ones that remain. |
 | `via/pad at (x, y) lies in a keepout area` | With `keepouts=True`: a via of the net sits where copper pours are forbidden. | Move the via out of the keepout, or check the keepout's layers in KiCad. |
 
 Errors (no result, `ok: false` with `error`):
