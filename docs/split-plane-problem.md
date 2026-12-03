@@ -146,13 +146,15 @@ has not been posed or classified.
    (Since 0.7.0 the tool can check a finished split against a current per
    net, `--current`; the split itself does not use the currents.)
 
-## 6. How well kicad-splitplane does today
+## 6. How well kicad-splitplane does
 
-Measured on version 0.6.0 with its default settings (gap 0.5 mm, minimum
-width 1.0 mm, 0.5 mm grid); the real boards also on version 0.7.0, which
-has the two fixes described in 6.5. "Solved" means the tool's own check passes with no
-warning: one connected zone per net that reaches all of its vias, no zone over
-a foreign pad, no neck under the minimum width.
+Sections 6.1 to 6.6 are the analysis of version 0.6.0 with its default
+settings (gap 0.5 mm, minimum width 1.0 mm, 0.5 mm grid); the real boards
+also on version 0.7.0, which has the two fixes described in 6.5. Section 6.7
+is what version 0.8.0 does about the failures found, and how far that gets.
+"Solved" means the tool's own check passes with no warning: one connected zone
+per net that reaches all of its vias, no zone over a foreign pad, no neck
+under the minimum width.
 
 ### 6.1 The method, in the terms of section 2
 
@@ -233,11 +235,12 @@ The 95% confidence interval of every figure in the per-net columns is at most
   was checked on all 310 boards that crashed at the time (none crash any
   more) and on 300 others (identical zones and messages before and after).
 
-![A board with three nets. Left: a valid split. Right: the tool's result, where the orange net is in two pieces.](img/failure-example.png)
+![A board with three nets. Left: a valid split. Right: the result of version 0.6.0, where the orange net is in two pieces.](img/failure-example.png)
 
-*A planted board with 3 mm cells that the tool does not solve. Left: a valid
-split. Right: the orange net was routed first and took the direct line between
-two blue vias; after growing, its zone is pinched off there.*
+*A planted board with 3 mm cells that version 0.6.0 does not solve. Left: a
+valid split. Right: the orange net was routed first and took the direct line
+between two blue vias; after growing, its zone is pinched off there. (Version
+0.8.0 solves this board: section 6.7.)*
 
 ### 6.5 Real boards
 
@@ -296,7 +299,82 @@ yes-or-no question.
 - "Solved" is the tool's own check with a 1 mm minimum width. It models what
   KiCad fills; it does not run KiCad.
 
-### 6.7 Reproduce
+### 6.7 Version 0.8.0: more attempts when there are warnings
+
+Section 6.4 found that the paths were not the problem, but the way the room
+is divided afterwards. Version 0.8.0 keeps the first result when it has no
+warning (those boards come out exactly as before) and otherwise tries twice
+more. An attempt is kept only if it is better: fewer vias cut off from their
+net's main piece of copper, then fewer warnings that break a zone, then fewer
+necks.
+
+1. **Width first.** The same paths, but before the layer is shared, every net
+   keeps a corridor around its paths that is wide enough for the minimum
+   width once the gap is pulled back. Only the ground another net must have
+   around its own pads is off limits. The rest is shared halfway as before,
+   and straightening may not cut a zone into more pieces. The two ideas, that
+   the skeleton stays with its net and that space goes first to the net that
+   needs it, are from Liang et al. 2026, who grow package planes at speeds
+   set by their voltage drop.
+2. **Wider berth.** If warnings remain, the paths are routed again. A passage
+   now counts as tight unless it holds more cells across than the minimum
+   width plus the gap, measured between whatever limits it: other nets'
+   ground around their pads, the corridors of paths routed earlier, other
+   copper and the board edge. Tight cells cost 50 times more, because a plane
+   fills the layer whatever the length of its path, so a long way round at
+   full width beats a short squeeze. The order of the nets is chosen again
+   under this rule. Then the zones are grown width first. This is conditions
+   2 and 3 of section 2 used as a preference: the first routing had only
+   weaker limits, and none at the board edge.
+
+| Family | Boards | 0.6.0 | 0.8.0 |
+|---|---|---|---|
+| Planted, cells of 3 mm and 5 mm | 1800 | 97.9% | 99.3% |
+| Planted, cells of 2 mm and 2.5 mm | 1800 | 73.0% | 93.7% |
+| Walled | 1600 | 93.3% | 96.6% |
+| Clustered (unknown whether a split exists) | 1500 | 46.6% | 62.0% |
+| Uniform (unknown whether a split exists) | 1500 | 25.9% | 37.3% |
+
+Width first alone gives 95.5% on all planted boards (85.4% before), 96.4% on
+the walled ones, 55.2% and 30.2% on the two random families; the second
+routing adds the rest. By number of nets, the planted boards go from 95, 88,
+87, 81 and 78% (2 to 6 nets) to 99, 98, 97, 95 and 94%.
+
+On the 122 real boards: 19 pass with no warning (14 before), 95.6% of the
+supply vias are joined to their net's main zone (93.3%), every via on 80
+boards (66). No board has fewer vias joined than before, 31 have more. On the
+45 boards with a hand-made split the tool now joins 94% of the vias (the
+designers' copper 84%), every via on 28 boards (designers 10); 6 boards have
+no neck under 1 mm (designers 11).
+
+**What still fails.** Of the 5200 boards with a known split, 181 remain: of
+the 631 that version 0.6.0 did not solve, 450 are solved now.
+
+- 110 of the 127 planted ones have cells of 2 mm, that is 1.5 times the
+  minimum width of room. On 54 of the 127 a zone is exactly as wide as the
+  minimum (a strip of three grid cells less the gap), which the check counts
+  as too thin: the same zones pass a check for 0.98 mm. The planted split has
+  such strips too, but only as dead ends, which the check does not count. On
+  64 a zone really is thinner, and 9 have another warning.
+- Of the 54 walled ones, 38 have a neck that really is thinner and 16 a zone
+  that is cut or in pieces.
+
+**What it costs.** A board without warnings takes as long as before. A board
+with warnings is grown a second time and, if warnings remain, routed a second
+time. Almost every real board has some warning (section 6.5), so on real
+boards that is the usual case. Measured on the 122 real boards, four at a
+time on a laptop: a typical board takes 9 s instead of 4 s, nine in ten are
+done within 45 s instead of 18 s, the slowest takes 145 s instead of 119 s;
+in total 2.1 times as long. The 14 boards without warnings took the same
+time. On the largest boards (by number of orders, vias and grid cells) the
+second routing only uses the order of the first, to limit the time.
+`--no-retry` gives the first attempt only.
+
+**What it does not change.** A failure still does not say whether a split
+exists. The attempts are more heuristics, chosen by what the benchmark
+showed; none of them is a decision procedure.
+
+### 6.8 Reproduce
 
 ```
 pip install "shapely>=2.1" numpy scipy matplotlib
@@ -304,14 +382,17 @@ python bench/splitbench.py run --n 30 --only planted --out planted.jsonl
 python bench/splitbench.py run --n 20 --only walled --out walled.jsonl
 python bench/splitbench.py run --n 50 --only uniform clustered --out random.jsonl
 python bench/splitbench.py retry planted.jsonl       # failures again, stronger settings
-python bench/show.py example.png planted 7 --k 3 --pitch 3 --style maze --density 0.2
+python bench/splitbench.py rerun old.jsonl new.jsonl # the boards not solved in old.jsonl, with the current code
+python bench/show.py example.png planted 19 --k 3 --pitch 2 --style maze --density 0.2
 python bench/realboards.py fetch DIR && python bench/realboards.py run DIR --out real.jsonl
+python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the same boards as an earlier run
 ```
 
-All boards are generated from fixed seeds, so the runs repeat exactly. The
-outcomes of the runs reported here are in `bench/results/` (`real_0.6.0.jsonl`
-is the run of the real boards before the two fixes). The real boards are
-whatever GitHub returns on the day; the list used here is in `real.jsonl`.
+All generated boards come from fixed seeds, so the runs repeat exactly. The
+outcomes of the runs reported here are in `bench/results/`: `0.6.0/` (all
+families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5) and,
+directly in the folder, version 0.8.0. The real boards are whatever GitHub
+returned on the day of the first run; the later runs use the same list.
 
 ## 7. References
 
