@@ -114,12 +114,15 @@ nets have many terminals.
 | Thick non-crossing paths [Polishchuk–Mitchell 2007] | Thickness, polygonal domain with holes, free topology | Paths with two ends, terminals on the boundary; minimises length |
 | Single-layer routability [Cole–Siegel, Leiserson–Maley, Maley, Gao et al.] | Widths and separations, exact test with a certificate | The topology is part of the input |
 | Shortest non-crossing walks [Erickson–Nayyeri 2011]; non-crossing Steiner forests in plane graphs [Kusakari et al. 2001] | Free topology, non-crossing | Zero width; terminals on few faces |
-| Power-plane generation in EDA [Smith–Smith 2006 (patent), Liao et al. 2022, Lin et al. 2024, Liang et al. 2026] | The same engineering task; skeletons that are then grown into planes | Heuristics only: no decision procedure, no complexity result, no way to tell "impossible" from "not found" |
+| Split-plane patent [Smith–Smith 2006] | The same task on a PCB: a wireframe per voltage from the source to the loads, crossings between wireframes removed by reconnecting them, each segment sized for the current through it, then widened until the layer is full | No statement of when it works; crossings it cannot remove are left to the user |
+| Island-minimising partition [Liao et al. 2022] | The same task as a partition of the layer with as few pieces per net as possible, found by a genetic search around a classifier. Its baseline is the skeleton-then-grow method: a tree per net, routed one net after the other, then nearest-tree growing | Pins are points: no width, gap or obstacles; no decision procedure |
+| Package power planes [Lin et al. 2024, Liang et al. 2026] | Planes for chip packages: from a Voronoi diagram [Lin et al.]; from skeletons grown at speeds that even out the voltage drop, then refined [Liang et al.] | A different goal (area used, voltage drop); no decision procedure |
 
-The method of kicad-splitplane (a skeleton per net, then growing) belongs to
-the last family and is not new as an idea. Two of those papers call automatic
-power-plane generation an open problem in practice [Liao et al. 2022, Liang et
-al. 2026]. To my knowledge the exact question above (free topology, many
+The method of kicad-splitplane (a skeleton per net, then growing) is not new
+as an idea: it is the method of the patent, the baseline of Liao et al. and the
+first stage of Liang et al. Liao et al. and Liang et al. both call automatic
+power-plane generation an open problem in practice. (Of Lin et al. only the
+abstract was available for this write-up.) To my knowledge the exact question above (free topology, many
 terminals per net, widths, obstacles, and a proof when there is no solution)
 has not been posed or classified.
 
