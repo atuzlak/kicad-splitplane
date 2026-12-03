@@ -314,14 +314,18 @@ whatever GitHub returns on the day; the list used here is in `real.jsonl`.
 
 - S. Bereg, K. Fleszar, P. Kindermann, S. Pupyrev, J. Spoerhase, A. Wolff.
   Colored non-crossing Euclidean Steiner forest. ISAAC 2015, LNCS 9472,
-  429–441. [arXiv:1509.05681](https://arxiv.org/abs/1509.05681)
+  429–441. [doi:10.1007/978-3-662-48971-0_37](https://doi.org/10.1007/978-3-662-48971-0_37),
+  [arXiv:1509.05681](https://arxiv.org/abs/1509.05681)
 - R. Cole, A. Siegel. River routing every which way, but loose. FOCS 1984.
+  [doi:10.1109/SFCS.1984.715902](https://doi.org/10.1109/SFCS.1984.715902)
 - A. Efrat, Y. Hu, S. Kobourov, S. Pupyrev. MapSets: visualizing embedded and
   clustered graphs. J. Graph Algorithms Appl. 19(2), 571–593, 2015.
   [doi:10.7155/jgaa.00364](https://doi.org/10.7155/jgaa.00364)
 - J. Erickson, A. Nayyeri. Shortest non-crossing walks in the plane. SODA 2011.
+  [doi:10.1137/1.9781611973082.25](https://doi.org/10.1137/1.9781611973082.25)
 - S. Gao, M. Jerrum, M. Kaufmann, K. Mehlhorn, W. Rülling, C. Storb. On
   continuous homotopic one layer routing. SoCG 1988, 392–402.
+  [doi:10.1145/73393.73433](https://doi.org/10.1145/73393.73433)
 - C. Gray, F. Kammer, M. Löffler, R. I. Silveira. Removing local extrema from
   imprecise terrains. [arXiv:1002.2580](https://arxiv.org/abs/1002.2580)
   (contains the NP-hardness of planar 2-disjoint connected subgraphs).
@@ -330,23 +334,28 @@ whatever GitHub returns on the day; the list used here is in `real.jsonl`.
   Research 2, 129–146, 1984.
 - Y. Kusakari, D. Masubuchi, T. Nishizeki. Finding a noncrossing Steiner
   forest in plane graphs under a 2-face condition. J. Comb. Optim. 5(2),
-  249–266, 2001.
+  249–266, 2001. [doi:10.1023/A:1011425821069](https://doi.org/10.1023/A:1011425821069)
 - C. E. Leiserson, F. M. Maley. Algorithms for routing and testing
   routability of planar VLSI layouts. STOC 1985, 69–78.
+  [doi:10.1145/22145.22153](https://doi.org/10.1145/22145.22153)
 - S. Liang, Z. Zhuang, K.-Y. Chao, B. Yu, T.-Y. Ho. Multilayer package
   power/ground planes synthesis with balanced DC IR drops: a game-theoretic
   optimization approach. IEEE TCAD 45(1), 453–465, 2026.
+  [doi:10.1109/TCAD.2025.3577971](https://doi.org/10.1109/TCAD.2025.3577971)
 - H. Liao, V. Patil, X. Dong, D. Shanbhag, E. Fallon, T. Hogan, M. Spasojevic,
   L. B. Kara. Hierarchical automatic power plane generation with genetic
   optimization and multilayer perceptron.
   [arXiv:2210.16314](https://arxiv.org/abs/2210.16314), 2022.
 - C.-W. Lin, J.-Y. Weng, I-T. Lin, H.-C. Hsu, C.-M. Liu, M. P.-H. Lin. Voronoi
   diagram-based multiple power plane generation on redistribution layers in 3D
-  ICs. DAC 2024.
+  ICs. DAC 2024. [doi:10.1145/3649329.3657315](https://doi.org/10.1145/3649329.3657315)
 - F. M. Maley. Single-layer wire routing. PhD thesis, MIT, 1987.
+  [hdl:1721.1/14657](https://hdl.handle.net/1721.1/14657)
 - V. Polishchuk, J. S. B. Mitchell. Thick non-crossing paths and minimum-cost
   flows in polygonal domains. SoCG 2007, 56–65.
+  [doi:10.1145/1247069.1247079](https://doi.org/10.1145/1247069.1247079)
 - D. Richards. Complexity of single-layer routing. IEEE Trans. Computers
-  C-33(3), 286–288, 1984.
+  C-33(3), 286–288, 1984. [doi:10.1109/TC.1984.1676428](https://doi.org/10.1109/TC.1984.1676428)
 - D. J. Smith, E. F. Smith (Mentor Graphics). Generating a split power plane of
   a multi-layer printed circuit board. US patent 7,124,390 B2, 2006.
+  [Google Patents](https://patents.google.com/patent/US7124390B2/en)
