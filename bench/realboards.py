@@ -13,6 +13,7 @@ should be outside this repository, and are not redistributed. Only the list of
 sources and the outcomes are written to the results file.
 
     python bench/realboards.py fetch DIR
+    python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the same boards as that run
     python bench/realboards.py run DIR --out bench/results/real.jsonl
     python bench/realboards.py table bench/results/real.jsonl
 """
@@ -46,7 +47,24 @@ def gh(*args):
     return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
 
 
+def fetch_listed(a):
+    """Download the boards a results file lists (repository and path), so a
+    later run uses the same boards as an earlier one."""
+    os.makedirs(a.dir, exist_ok=True)
+    index = {}
+    for row in map(json.loads, open(a.like)):
+        full, path = row["repo"], row["path"]
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{full}__{os.path.basename(path)}")
+        url = f"https://raw.githubusercontent.com/{full}/HEAD/{quote(path)}"
+        r = subprocess.run(["curl", "-sSfL", "--max-time", "120", "-o", os.path.join(a.dir, name), "--", url])
+        index[full] = None if r.returncode else {"file": name, "path": path, "branch": "HEAD", "stars": row.get("stars", 0)}
+    json.dump(index, open(os.path.join(a.dir, "index.json"), "w"), indent=1)
+    print(f"{sum(1 for v in index.values() if v)} of {len(index)} boards in {a.dir}")
+
+
 def fetch(a):
+    if a.like:
+        return fetch_listed(a)
     os.makedirs(a.dir, exist_ok=True)
     index_path = os.path.join(a.dir, "index.json")
     index = json.load(open(index_path)) if os.path.exists(index_path) else {}
@@ -128,7 +146,7 @@ def _alarm(*_):
 
 
 def run_one(job):
-    full, meta, folder, limit = job
+    full, meta, folder, limit, retry = job
     import kicad_splitplane as sp
     from splitbench import classify
     out = {"repo": full, "path": meta["path"], "stars": meta["stars"]}
@@ -175,9 +193,11 @@ def run_one(job):
                     "seeds": len(seeds),
                     "necks": sum(len(sp._parts(c.buffer(-0.5).buffer(0.5))) > len(sp._parts(c))
                                  for c in cu.values() if not c.is_empty)}
-        r = sp.compute(text, layer, nets)
+        r = sp.compute(text, layer, nets, retry=retry)
         b = r.outline.bounds
         gap = r.params["gap"]
+        if any("width first" in line for line in r.log):  # the second attempt was the better one
+            out["width_first"] = True
         out.update(ok=bool(r.ok), kinds=classify(r.log), seeds=len(r.seeds), holes=len(r.holes),
                    size=[round(b[2] - b[0], 1), round(b[3] - b[1], 1)],
                    joined=sum(joined(sp, sp.simulate_fill(r.regions[n], n, r.holes, gap / 2, seeds=r.seeds),
@@ -197,7 +217,7 @@ def run_one(job):
 def run(a):
     from multiprocessing import Pool
     index = json.load(open(os.path.join(a.dir, "index.json")))
-    todo = [(full, meta, a.dir, a.limit) for full, meta in index.items() if meta]
+    todo = [(full, meta, a.dir, a.limit, not a.no_retry) for full, meta in index.items() if meta]
     with Pool(a.jobs) as pool, open(a.out, "w") as f:
         for i, res in enumerate(pool.imap_unordered(run_one, todo), 1):
             f.write(json.dumps(res) + "\n")
@@ -249,11 +269,13 @@ def main():
     f = sub.add_parser("fetch")
     f.add_argument("dir")
     f.add_argument("--max", type=int, default=150)
+    f.add_argument("--like", metavar="RESULTS", help="download the boards listed in this results file instead of searching")
     r = sub.add_parser("run")
     r.add_argument("dir")
     r.add_argument("--out", default="bench/results/real.jsonl")
     r.add_argument("--jobs", type=int, default=os.cpu_count())
     r.add_argument("--limit", type=int, default=600, help="seconds per board")
+    r.add_argument("--no-retry", action="store_true", help="only the first attempt (to compare results and runtime)")
     t = sub.add_parser("table")
     t.add_argument("path")
     a = ap.parse_args()

@@ -50,32 +50,38 @@ def main():
 
 
 def open_problem():
-    """A benchmark board that has a valid split which the tool does not find
-    (bench/splitbench.py: planted, 3 nets, 3 mm cells, seed 7)."""
+    """A board with mixed nets where the tool's best attempt cuts a via off, and
+    nobody can tell whether a split exists (bench/splitbench.py: clustered,
+    3 nets with 10 vias each, seed 17)."""
     sys.path.insert(0, os.path.join(ROOT, "bench"))
     import splitbench
-    from shapely.ops import nearest_points
 
-    inst = splitbench.make("planted", {"k": 3, "pitch": 3.0, "style": "maze", "density": 0.2}, 7)
+    inst = splitbench.make("clustered", {"k": 3, "m": 10, "n_obs": 0}, 17)
     found = sp.compute(inst["text"], "In2.Cu", inst["nets"])
-    valid = sp.Result(None, inst["planted"], found.seeds, found.outline, "In2.Cu", True, [],
-                      found.holes, found.params)
     path = os.path.join(IMG, "open-problem.png")
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
-    for ax, (result, title) in zip(axes, [(valid, "A valid split of this board"),
-                                          (found, "kicad-splitplane: V2 ends up in two pieces")]):
-        sp.draw(result, ax, title)
-        ax.legend(loc="lower right", fontsize=8, framealpha=0.9)
-    for region in found.regions.values():                # mark where a net is pinched off
-        parts = sorted(sp._parts(region), key=lambda q: -q.area)
-        for q in parts[1:]:
-            a, b = nearest_points(parts[0], q)
-            axes[1].plot((a.x + b.x) / 2, (a.y + b.y) / 2, "o", ms=26, mfc="none", mec="#d62728", mew=2.2,
-                         zorder=9)
+    ax = axes[0]                                         # the question: only the board and its vias
+    ax.plot(*found.outline.exterior.xy, color="#222", lw=1.5)
+    for i, net in enumerate(sorted(found.regions)):
+        pts = [(x, y) for x, y, n in found.seeds if n == net]
+        ax.plot(*zip(*pts), "o", color=sp.PALETTE[i], mec="#222", ms=5.5, label=net)
+    ax.set_aspect("equal")
+    ax.invert_yaxis()
+    ax.set_title("Three supplies, 30 vias: is there a split at 1 mm?")
+    ax.set_xlabel("x [mm]")
+    ax.set_ylabel("y [mm]")
+    ax.legend(loc="lower left", fontsize=8, framealpha=0.9)
+    sp.draw(found, axes[1], "kicad-splitplane: one V3 via stays cut off")
+    axes[1].legend(loc="lower left", fontsize=8, framealpha=0.9)
+    for region in found.regions.values():                # mark the pieces that are cut off
+        for piece in sorted(sp._parts(region), key=lambda q: -q.area)[1:]:
+            c = piece.centroid
+            axes[1].plot(c.x, c.y, "o", ms=30, mfc="none", mec="#d62728", mew=2.2, zorder=9)
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
     print("wrote", os.path.relpath(path, ROOT))
+    print("\n".join(line for line in found.log if line.startswith("!")))
 
 
 KEEPOUTS = """

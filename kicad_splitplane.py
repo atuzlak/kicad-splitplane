@@ -56,7 +56,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 
 # =============================================================================
@@ -482,9 +482,12 @@ def voronoi_partition(seeds, outline, gap, edge, log):
 # nets and has to be moved; a target position is suggested.
 def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                         max_orders=24, progress=None, holes=(), min_neck=1.0,
-                        min_copper=0.25, ring=0.5, pretty=True, trace=None):
+                        min_copper=0.25, ring=0.5, pretty=True, trace=None, retry=True):
     """trace (optional): called as trace(stage, data) with the intermediate
-    steps, for illustrations (web/make_gif.py); it does not change the result."""
+    steps, for illustrations (web/make_gif.py); it does not change the result.
+    retry: if the split has warnings, grow the zones a second time, width
+    first (see grow() below), and keep that split if it is better. A split
+    without warnings is never touched."""
     usable = outline.buffer(-edge)
     x0, y0, x1, y1 = outline.bounds
     W, H = int(math.ceil((x1 - x0) / res)), int(math.ceil((y1 - y0) / res))
@@ -567,7 +570,20 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
             todo -= tree
         return spine, failed, total
 
-    def attempt(order, rec=None):
+    corridor = (min_neck + gap) / 2 + res / 2             # half-width grow(width_first) keeps for a net
+    across = int((min_neck + gap) / res + 1e-9) + 1       # cells a passage needs for more than min_neck of copper
+    patch = np.ones((across, across), bool)
+    if across >= 4:                                       # rounded, so diagonal passages count too
+        patch[0, 0] = patch[0, -1] = patch[-1, 0] = patch[-1, -1] = False
+    theirs = {}
+
+    def attempt(order, rec=None, wide=False):
+        """wide: paths also prefer passages that are wide enough for a zone of
+        min_neck: more cells across than min_neck plus the gap, between
+        whatever limits them (the board edge, other nets' ground around their
+        pads, the corridors of paths routed earlier, other copper). This is
+        the thickness condition of the problem (docs/split-plane-problem.md),
+        as a preference like `narrow`, not a ban."""
         spines, failed, total = {}, [], 0.0
         for net in order:
             foreign = np.zeros((H, W), bool)
@@ -580,8 +596,25 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
             d = ndimage.distance_transform_edt(~foreign)
             blocked = (d <= block_r) | hard_seed[net] | hard_other
             narrow = (d <= narrow_r) | narrow_seed[net] | narrow_other
+            tight = 0.0
+            if wide:
+                if net not in theirs:
+                    theirs[net] = discs([p for m in nets if m != net for p in pads[m]], gap + 0.71 * res)
+                taken = ~inside | core | theirs[net]
+                if spines:
+                    earlier = np.zeros((H, W), bool)
+                    for sp in spines.values():
+                        earlier |= sp
+                    taken |= ndimage.distance_transform_edt(~earlier) * res <= corridor
+                # A passage is wide enough if a patch of `across` cells fits in
+                # it (opening), and the path should not hug its side, or the
+                # corridor around it is cut off there. A plane fills the layer
+                # whatever the path's length, so a long way round at full width
+                # beats a short squeeze: a high price.
+                tight = 50.0 * (~ndimage.binary_opening(~taken, structure=patch)
+                                | (ndimage.distance_transform_edt(~taken) * res < corridor))
             steps_ = [] if rec is not None else None
-            sp, f, t = route_net(net, blocked, 1.0 + 4.0 / np.maximum(d, 0.5) + 8.0 * narrow, steps_)
+            sp, f, t = route_net(net, blocked, 1.0 + 4.0 / np.maximum(d, 0.5) + 8.0 * narrow + tight, steps_)
             if rec is not None:
                 rec[net] = {"blocked": blocked, "steps": steps_, "start": seed_cells[net][0]}
             spines[net] = sp
@@ -594,17 +627,21 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         import random
         random.Random(0).shuffle(orders)
         orders = orders[:max_orders]
-    best = None
-    for i, order in enumerate(orders):
-        if progress:
-            progress(i, len(orders))
-        r = attempt(order)
-        key = (len(r[1]), r[2])
-        if best is None or key < best[0]:
-            best = (key, order, r)
-        if key[0] == 0 and len(nets) > 4:
-            break
-    _, order, (spines, failed, _) = best
+    def route(wide=False):
+        """The order of the nets with the fewest trapped vias, then the cheapest paths."""
+        best = None
+        for i, order in enumerate(orders):
+            if progress:
+                progress(i, len(orders))
+            r = attempt(order, wide=wide)
+            key = (len(r[1]), r[2])
+            if best is None or key < best[0]:
+                best = (key, order, r)
+            if key[0] == 0 and len(nets) > 4:
+                break
+        return best[1], best[2][0], best[2][1]
+
+    order, spines, failed = route()
     log.append(f"routing order: {' -> '.join(order)}")
     if trace:
         rec = {}
@@ -612,53 +649,134 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         trace("routing", {"grid": (x0, y0, res, H, W), "inside": inside, "order": order,
                           "nets": rec, "spines": spines})
 
-    srcs = np.zeros((H, W), bool)
-    owner = np.full((H, W), -1)
-    for i, n in enumerate(nets):
-        srcs |= spines[n]
-        owner[spines[n]] = i
-    for n, (r, c) in failed:
-        srcs[r, c] = True
-        owner[r, c] = nets.index(n)
-    # Every pad / via keeps a ring of its own net (where two rings overlap the
-    # pads are too close for either; leave those cells to the split below).
-    rings = np.zeros((H, W), int)
-    ring_owner = np.full((H, W), -1)
-    for i, n in enumerate(nets):
-        m = discs(pads[n], clear + ring) & ~srcs
-        rings += m
-        ring_owner[m] = i
-    m = rings == 1
-    srcs |= m
-    owner[m] = ring_owner[m]
-
-    # Nearest source measured around the other nets' pads and vias, so a region
-    # does not reach across a row of them through gaps copper cannot fill.
-    _, (ir, ic) = ndimage.distance_transform_edt(~srcs, return_indices=True)
-    label = owner[ir, ic]
-    g = grid_graph((inside & ~core) | srcs, np.ones((H, W)))
-    gdist, _, nearest = dijkstra(g, directed=False, indices=np.flatnonzero(srcs),
-                                 min_only=True, return_predecessors=True)
-    reached = nearest >= 0
-    label.flat[reached] = owner.flat[nearest[reached]]
-    if trace:
-        trace("split", {"nets": nets, "srcs": srcs, "label": label.copy(),
-                        "dist": gdist.reshape(H, W), "inside": inside})
-
-    cells = {}
-    for i, n in enumerate(nets):
-        m = label == i
-        boxes = []
-        for r in range(H):
-            run = np.flatnonzero(np.diff(np.r_[0, m[r].astype(np.int8), 0]))
-            for a, b in zip(run[::2], run[1::2]):
-                boxes.append(box(x0 + a * res, y0 + r * res, x0 + b * res, y0 + (r + 1) * res))
-        cells[n] = unary_union(boxes)
     keep = {n: [Point(x, y).buffer(r + clear) for x, y, r in pads[n]] for n in nets}
-    regions = tidy(cells, usable, gap, keep, holes, min_neck,
-                   [16 * res, 12 * res, 8 * res, 4 * res, 2 * res] if pretty else [])
-    if trace:
-        trace("tidy", {"raw": {n: c.intersection(usable) for n, c in cells.items()}, "regions": regions})
+
+    def grow(width_first, spines, failed):
+        """Zones from the spines. Usual way: every cell goes to the nearest
+        spine or pad ring, so a border lies halfway between two nets.
+        width_first (after Liang et al., IEEE TCAD 2026: the skeleton stays
+        with its net, and space goes first to the net that needs it): each net
+        first keeps a corridor around its spines that is wide enough for
+        min_neck once the gap is pulled back, and only the rest is shared
+        halfway. The ground another net needs around its own pads stays off
+        limits. Smoothing may then not cut a zone into more pieces."""
+        srcs = np.zeros((H, W), bool)
+        owner = np.full((H, W), -1)
+        for i, n in enumerate(nets):
+            srcs |= spines[n]
+            owner[spines[n]] = i
+        for n, (r, c) in failed:
+            srcs[r, c] = True
+            owner[r, c] = nets.index(n)
+        if width_first:
+            half = corridor                              # (min_neck + gap) / 2, and half a cell for the grid
+            dist = np.stack([ndimage.distance_transform_edt(~spines[n]) * res for n in nets])
+            two = np.sort(dist, axis=0)[:2]
+            mine = dist.argmin(axis=0)
+            free = inside & ~core & ~srcs & (two[1] - two[0] > 1e-9)   # not where two spines are equally near
+            for i, n in enumerate(nets):
+                theirs = discs([q for m in nets if m != n for q in pads[m]], gap + 0.71 * res)
+                want = (dist[i] <= half) & (mine == i) & free & ~theirs
+                # only what hangs on the spine (not a patch behind another net's pad)
+                parts, _ = ndimage.label(want | spines[n], structure=np.ones((3, 3)))
+                want &= np.isin(parts, np.unique(parts[spines[n]]))
+                srcs |= want
+                owner[want] = i
+        # Every pad / via keeps a ring of its own net (where two rings overlap the
+        # pads are too close for either; leave those cells to the split below).
+        rings = np.zeros((H, W), int)
+        ring_owner = np.full((H, W), -1)
+        for i, n in enumerate(nets):
+            m = discs(pads[n], clear + ring) & ~srcs
+            rings += m
+            ring_owner[m] = i
+        m = rings == 1
+        srcs |= m
+        owner[m] = ring_owner[m]
+
+        # Nearest source measured around the other nets' pads and vias, so a region
+        # does not reach across a row of them through gaps copper cannot fill.
+        _, (ir, ic) = ndimage.distance_transform_edt(~srcs, return_indices=True)
+        label = owner[ir, ic]
+        g = grid_graph((inside & ~core) | srcs, np.ones((H, W)))
+        gdist, _, nearest = dijkstra(g, directed=False, indices=np.flatnonzero(srcs),
+                                     min_only=True, return_predecessors=True)
+        reached = nearest >= 0
+        label.flat[reached] = owner.flat[nearest[reached]]
+        if trace and not width_first:
+            trace("split", {"nets": nets, "srcs": srcs, "label": label.copy(),
+                            "dist": gdist.reshape(H, W), "inside": inside})
+
+        cells = {}
+        for i, n in enumerate(nets):
+            m = label == i
+            boxes = []
+            for r in range(H):
+                run = np.flatnonzero(np.diff(np.r_[0, m[r].astype(np.int8), 0]))
+                for a, b in zip(run[::2], run[1::2]):
+                    boxes.append(box(x0 + a * res, y0 + r * res, x0 + b * res, y0 + (r + 1) * res))
+            cells[n] = unary_union(boxes)
+        zones = tidy(cells, usable, gap, keep, holes, min_neck,
+                     [16 * res, 12 * res, 8 * res, 4 * res, 2 * res] if pretty else [], whole=width_first)
+        if trace and not width_first:
+            trace("tidy", {"raw": {n: c.intersection(usable) for n, c in cells.items()}, "regions": zones})
+        return zones
+
+    def worst(zones, lines):
+        """How bad a split is: (vias and pads not on the main piece of their
+        net's copper, warnings that break a zone, thin necks). Smaller is better."""
+        loose = 0
+        for n in nets:
+            pieces = simulate_fill(zones[n], n, holes, gap / 2, seeds=seeds) if holes else _parts(zones[n])
+            on = defaultdict(int)
+            for x, y, m in seeds:
+                if m == n and pieces:
+                    p = Point(x, y)
+                    i = min(range(len(pieces)), key=lambda i: pieces[i].distance(p))
+                    if pieces[i].distance(p) <= _seed_reach(x, y, n, holes, 0.5):
+                        on[i] += 1
+            loose += sum(m == n for *_, m in seeds) - max(on.values(), default=0)
+        bad = [l for l in lines if l.startswith("!")]
+        return loose, sum("neck" not in l for l in bad), sum("neck" in l for l in bad)
+
+    regions = grow(False, spines, failed)
+    first = []
+    if retry and not check(regions, seeds, min_neck, first, holes, gap):
+        # Two more attempts, each kept only if it checks out better than what
+        # there is: the same paths with the zones grown width first, then the
+        # paths routed again with a wider berth and grown width first. Routing
+        # again takes as long as the first time, so on a large board (orders x
+        # vias x grid cells; roughly half a minute of routing) only the order
+        # found the first time is routed again. A size, not a time, so that a
+        # board gives the same result on every machine.
+        try:
+            start = best_so_far = worst(regions, first)
+        except Exception:                                # cannot compare: the usual split stands
+            start = None
+        note = None
+        for wide in ((False, True) if start is not None else ()):
+            try:
+                if not wide:
+                    sp2, failed2 = spines, failed
+                elif len(orders) * len(seeds) * H * W <= 60e6:
+                    sp2, failed2 = route(wide=True)[1:]
+                else:
+                    sp2, failed2 = attempt(order, wide=True)[:2]
+                again, lines = grow(True, sp2, failed2), []
+                check(again, seeds, min_neck, lines, holes, gap)
+                score = worst(again, lines)
+            except Exception:                            # what there is stands
+                continue
+            if trace:
+                trace("retry", {"wide": wide, "spines": sp2, "regions": again, "warnings": lines})
+            if score < best_so_far:
+                regions, failed, best_so_far = again, failed2, score
+                note = ("paths routed again with a wider berth, zones grown width first" if wide
+                        else "zones grown width first")
+            if best_so_far == (0, 0, 0):
+                break
+        if note:
+            log.append(f"{note} ({sum(start[1:])} warning(s) with the usual halfway borders)")
 
     for n, (r, c) in failed:
         p = Point(cx[c], cy[r])
@@ -767,10 +885,12 @@ def _clean_cover(cover, keep, zone=None, thin=0.4):
     return {n: _polygons(g.buffer(0.01, join_style=2).buffer(-0.01, join_style=2)) for n, g in out.items()}
 
 
-def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=3.0):
+def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=3.0, whole=False):
     """Zones from grid regions: smoothed and octilinear where that does no harm.
     Around pads where the smooth border would be worse, the exact grid border
-    is kept (within `patch` mm); both are partitions, so the gap stays intact."""
+    is kept (within `patch` mm); both are partitions, so the gap stays intact.
+    whole=True: a smoothed outline is also refused if it has more pieces than
+    the exact one."""
     def shrink(polys):
         return {n: _polygons(g.intersection(usable).buffer(-gap / 2, join_style=2))
                 for n, g in polys.items()}
@@ -785,6 +905,7 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
     except ImportError:  # shapely < 2.1
         return raw
     limit = _defects(raw, keep, holes, gap, min_neck)
+    pieces = sum(len(_parts(g)) for g in raw.values())
     for tol in tolerances:
         try:
             simple = coverage_simplify([cells[n] for n in nets], tolerance=tol, simplify_boundary=False)
@@ -800,7 +921,8 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
                 cover = {n: _polygons(cover[n].difference(area).union(exact[n].intersection(area)))
                          for n in nets}
             cand = shrink(_clean_cover(cover, keep, area.buffer(1.0)))
-            if _defects(cand, keep, holes, gap, min_neck) <= limit:
+            if _defects(cand, keep, holes, gap, min_neck) <= limit and (
+                    not whole or sum(len(_parts(g)) for g in cand.values()) <= pieces):
                 return cand
         except GEOSException:
             # A smoothed outline can come out degenerate (typically around a
@@ -1028,8 +1150,9 @@ class Result:
 
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, progress=None, smooth=True, keepouts=False,
-            currents=None, copper_um=None, temp_rise=10.0) -> Result:
+            currents=None, copper_um=None, temp_rise=10.0, retry=True) -> Result:
     """Partition only; result.board_text is None. Raises ValueError on unusable input.
+    retry=False: never grow the zones a second time (see connected_partition).
     keepouts=True leaves the layer's copper-pour keepout areas free: they are
     cut out of the board outline before partitioning.
     currents={net: amps} also checks that each of those zones is wide enough
@@ -1072,7 +1195,7 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         regions = voronoi_partition(seeds, area, gap, edge, log)
     else:
         regions = connected_partition(seeds, area, gap, edge, log, res=res, progress=progress,
-                                      holes=holes, min_neck=min_neck, pretty=smooth)
+                                      holes=holes, min_neck=min_neck, pretty=smooth, retry=retry)
     ok = check(regions, seeds, min_neck, log, holes, gap) and not any(
         l.startswith("!") and "keepout" in l for l in log)
     params = {"gap": gap, "edge": edge, "min_neck": min_neck, "res": res,
@@ -1089,10 +1212,10 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
 
 def process(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, keep_old=False, progress=None, smooth=True,
-            keepouts=False, currents=None, copper_um=None, temp_rise=10.0) -> Result:
+            keepouts=False, currents=None, copper_um=None, temp_rise=10.0, retry=True) -> Result:
     """Full pipeline on board text: compute() + write the zones into the text."""
     r = compute(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, progress, smooth,
-                keepouts, currents, copper_um, temp_rise)
+                keepouts, currents, copper_um, temp_rise, retry)
     if not keep_old:
         text, n_old = strip_old_zones(text, layer, set(nets))
         if n_old:
@@ -1404,6 +1527,8 @@ def main(argv=None):
     ap.add_argument("--include-smd", action="store_true", help="use SMD pads as stand-in vias (preview before fanout)")
     ap.add_argument("--plain", action="store_true", help="skip connecting the vias (faster, may create islands)")
     ap.add_argument("--no-smooth", action="store_true", help="keep the raw grid outlines instead of smooth 45-degree ones")
+    ap.add_argument("--no-retry", action="store_true",
+                    help="if the split has warnings, do not try growing the zones width first")
     ap.add_argument("--keep-old", action="store_true", help="keep existing zones of these nets on the layer")
     ap.add_argument("--no-colors", action="store_true", help="don't give the nets their preview colours in the project file")
     ap.add_argument("--rules", action="store_true",
@@ -1441,6 +1566,7 @@ def main(argv=None):
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
                     currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
+                    retry=not a.no_retry,
                     progress=lambda i, n: print(f"  routing order {i + 1}/{n}", end="\r", file=sys.stderr))
     except ValueError as e:
         sys.exit(f"error: {e}")
@@ -1484,7 +1610,8 @@ def _main_json(ap, a):
     try:
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
-                    currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise)
+                    currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
+                    retry=not a.no_retry)
     except ValueError as e:
         _print_json({"ok": False, "error": str(e)})
         return 1

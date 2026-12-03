@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Draw one benchmark board: the planted split (if there is one) next to what
-kicad-splitplane computes, with the spots the check complains about.
+kicad-splitplane computes, with the spots the check complains about. Where the
+second attempt (width first) was the better one, the first attempt is shown too.
 
     python bench/show.py out.png planted 6 --pitch 2.5 --style maze --density 0.5 --k 3
     python bench/show.py out.png walled 3 --pitch 3 --style maze --density 0.2 --k 6 --walls 0.5
@@ -58,6 +59,10 @@ def main():
     inst = b.make(a.family, params, a.seed)
     result = sp.compute(inst["text"], b.LAYER, inst["nets"], res=a.res)
     panels = [("kicad-splitplane: " + ("solved" if result.ok else "not solved"), result)]
+    if any("width first" in line for line in result.log):       # also what the first attempt gave
+        first = sp.compute(inst["text"], b.LAYER, inst["nets"], res=a.res, retry=False)
+        panels = [("halfway borders: " + ("solved" if first.ok else "not solved"), first),
+                  ("width first: " + ("solved" if result.ok else "not solved"), result)]
     if inst["planted"]:
         planted = sp.Result(None, inst["planted"], result.seeds, result.outline, b.LAYER, True, [],
                             result.holes, result.params)

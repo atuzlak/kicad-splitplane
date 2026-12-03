@@ -26,6 +26,7 @@ supply nets, optionally vias of other nets as obstacles):
     python bench/splitbench.py run --n 30 --out bench/results.jsonl
     python bench/splitbench.py retry bench/results.jsonl   # failures again, stronger settings
     python bench/splitbench.py table bench/results.jsonl
+    python bench/splitbench.py rerun old.jsonl new.jsonl    # the boards not solved in old.jsonl, with the current code
 """
 from __future__ import annotations
 
@@ -221,7 +222,10 @@ def solve(inst, **kw):
     t = time.time()
     try:
         r = sp.compute(inst["text"], LAYER, inst["nets"], **kw)
-        return {"ok": bool(r.ok), "kinds": classify(r.log), "t": round(time.time() - t, 2)}
+        out = {"ok": bool(r.ok), "kinds": classify(r.log), "t": round(time.time() - t, 2)}
+        if any("width first" in line for line in r.log):  # the second attempt was the better one
+            out["width_first"] = True
+        return out
     except Exception as e:                               # a crash is a failure too
         return {"ok": False, "kinds": ["crash:" + type(e).__name__], "t": round(time.time() - t, 2)}
 
@@ -295,6 +299,13 @@ def run_one(job):
 PARAMS = {"planted": ("k", "pitch", "style", "density"),
           "walled": ("k", "pitch", "style", "density", "walls"), "uniform": ("k", "m", "n_obs"),
           "clustered": ("k", "m", "n_obs")}
+
+
+def rerun_one(row):
+    """A board that was not solved, with the code as it is now."""
+    inst = make(row["family"], {p: row[p] for p in PARAMS[row["family"]]}, row["seed"])
+    keep = {k: row[k] for k in ("family", "seed", "vias") + PARAMS[row["family"]] if k in row}
+    return {**keep, "was": row["kinds"], **solve(inst)}
 
 
 def retry_one(row):
@@ -404,6 +415,10 @@ def main():
     r.add_argument("--out", default="bench/results.jsonl")
     r.add_argument("--jobs", type=int, default=os.cpu_count())
     r.add_argument("--only", choices=["planted", "walled", "uniform", "clustered"], nargs="+")
+    rr = sub.add_parser("rerun")
+    rr.add_argument("path")
+    rr.add_argument("out")
+    rr.add_argument("--jobs", type=int, default=os.cpu_count())
     for name in ("retry", "table"):
         t = sub.add_parser(name)
         t.add_argument("path")
@@ -414,6 +429,20 @@ def main():
         return report(a.path)
     from multiprocessing import Pool
     t0 = time.time()
+    if a.cmd == "rerun":
+        rows = [json.loads(l) for l in open(a.path)]
+        cols = ("family", "seed", "vias", "ok", "kinds", "t")
+        done = [{k: r[k] for k in cols + PARAMS[r["family"]] if k in r} for r in rows
+                if not r.get("skipped") and r["ok"]]              # solved before: the same now
+        todo = [r for r in rows if not r.get("skipped") and not r["ok"]]
+        with Pool(a.jobs) as pool, open(a.out, "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in done)
+            for i, res in enumerate(pool.imap_unordered(rerun_one, todo), 1):
+                f.write(json.dumps(res) + "\n")
+                f.flush()
+                if i % 100 == 0:
+                    print(f"{i}/{len(todo)}  {time.time() - t0:.0f} s", flush=True)
+        return report(a.out)
     if a.cmd == "retry":
         rows = [json.loads(l) for l in open(a.path)]
         todo = [r for r in rows if not r.get("skipped") and not r["ok"] and "fine" not in r]
