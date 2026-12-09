@@ -1,0 +1,666 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The split-plane problem is NP-hard, already for two nets},
+  pdfauthor={Aleksandar Tuzlak}}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\A}{\mathcal{A}}
+\newcommand{\lean}[1]{\texttt{#1}}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\title{The split-plane problem is NP-hard,\\ already for two nets\\[4pt]
+\large One theorem for a grid of streets between square blocks,\\
+with the equivalence checked in Lean}
+\author{Aleksandar Tuzlak\thanks{Project page:
+\protect\url{https://people.ee.ethz.ch/~atuzlak/kicad-splitplane.html}}}
+\date{9 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Given a region in the plane, round obstacles in it, two sets of discs (the
+pads) and a width $w$: are there two connected sets of width $w$ (``thick
+trees'') that avoid the obstacles and stay a given gap apart, one through all
+pads of the first set and one through all pads of the second? This is the
+split-plane problem for two nets; it comes from splitting a power layer of a
+circuit board into copper zones, where the obstacles are vias. This note shows
+that the problem is NP-hard for every fixed ratio of gap to width from $0$ to
+$1$, including gap zero. There is one theorem. Let the region be a grid of
+streets as wide as a net, with square holes, the blocks, between them. Then
+the board has a split if and only if a colouring of the grid graph can be
+completed so that both colours are connected, a problem that Demaine, Lynch,
+Rudoy and Uno proved NP-complete. The nets may be narrower than the streets,
+so the largest possible width cannot be approximated within any factor below
+$\sqrt2$ unless P~$=$~NP. A corollary removes the holes: a square may be
+replaced by round obstacles inside it, and four per block are enough for the
+hardness. So the
+problem is also hard in a plain rectangle in which only round obstacles are in
+the way. The equivalence is checked with the Lean proof assistant. The cited
+theorem is not. Section~\ref{sec:open} says what is known and what is open
+when there are few pads or few holes.
+\end{abstract}
+
+\noindent\textbf{Status.} Not peer-reviewed. The argument was worked out with
+Claude, an AI assistant. Section~\ref{sec:lean} says exactly which statements
+are machine-checked and which are not. Corrections are welcome.
+
+\section{The problem}
+
+The full problem statement, with any number of nets, is at
+\url{https://github.com/atuzlak/kicad-splitplane/blob/main/docs/split-plane-problem.md}.
+For two nets it reads as follows. $d$ is the Euclidean distance.
+
+\medskip\noindent\textbf{SPLIT (two nets).}
+\emph{Input:} a polygonal domain $P\subset\R^2$ (closed, connected, possibly
+with holes); three finite sets $T_0$, $T_1$, $T_2$ of closed discs in $P$, all
+pairwise disjoint (the \emph{obstacles}, the \emph{pads} of net 1 and the pads
+of net 2); a width $w>0$, a gap $g\ge 0$ and a clearance $c\ge 0$.
+\emph{Question:} are there two trees $S_1,S_2\subset P$ (the \emph{skeletons}),
+each made of finitely many straight segments, such that
+\begin{enumerate}[label=(\arabic*)]
+\item $S_i$ meets every disc of $T_i$;
+\item $d(S_1,S_2)\ge w+g$;
+\item $d(S_i,t)\ge w/2+c$ for every obstacle $t$ and every pad $t$ of the
+      other net, and $d(S_i,\partial P)\ge w/2$?
+\end{enumerate}
+Here a tree made of segments is a set that arises from a single point by
+attaching finitely many segments one after another, where each new segment
+meets what is already there in exactly one point, one of its own ends.
+The copper of net $i$ is the skeleton thickened by $w/2$. For $g=c=0$ and
+without obstacles the question is whether $P$ contains two thick trees of
+width $w$ with disjoint interiors, one through each set of pads, that do not
+overlap the pads of the other net. A split of
+width $w$ is also a split of every smaller width, with the same skeletons.
+MAX-WIDTH asks, for fixed $g$ and $c$, for the largest $w$ that has a split.
+
+\section{The theorem}
+
+Let $n\ge 2$ and let $G$ be the $n\times n$ grid graph: vertices $(i,j)$ with
+$0\le i,j<n$, and edges between vertices at distance 1. Draw the vertex
+$v=(i,j)$ at the point $p_v=(2i,2j)$. The \emph{street} of an edge is the
+closed axis-parallel rectangle that reaches $\tfrac12$ to every side of its
+segment, and $K$ is the union of all streets: a grid of streets of width $1$.
+The $(n-1)^2$ open unit squares between the streets are the \emph{blocks}.
+Streets and blocks together are the square $R=[-\tfrac12,\,2n-\tfrac32]^2$.
+So $K$ is the square $R$ without the blocks, a region with $(n-1)^2$ square
+holes (Figure~\ref{fig:board}). A region with its pads, and its obstacles if
+there are any, is called a \emph{board}.
+
+\begin{theorem}\label{thm:main}
+Let $1/\sqrt2<w\le 1$, let $g\ge 0$ with $w+g\le 2$, and let $c\ge 0$ with
+$\tfrac w2+c\le\tfrac74$. Let $A$ and $B$ be disjoint non-empty sets of
+vertices, and put a pad, the closed disc of radius $\tfrac14$ around $p_v$,
+at every $v\in A$ for net~1 and at every $v\in B$ for net~2. The following
+are equivalent.
+\begin{enumerate}[label=(\alph*)]
+\item The instance of SPLIT with region $K$, no obstacles, these pads, width
+      $w$, gap $g$ and clearance $c$ has a solution.
+\item The vertices of $G$ can be partitioned into two sets $A'\supseteq A$
+      and $B'\supseteq B$ such that $G[A']$ and $G[B']$ are connected.
+\end{enumerate}
+\end{theorem}
+
+Problem (b) is \emph{Grid Graph Connected Partition Completion}. It is
+NP-complete on $n\times n$ grids \cite[Theorem~2]{yinyang}. The same
+equivalence holds for the $m\times n$ grid graph with $m\ge 2$, $n\ge 1$, and
+this is the form that is checked in Lean; the square is stated because
+\cite{yinyang} is about $n\times n$ grids.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{blocks.pdf}
+\caption{(a)~The board for the $5\times 4$ grid graph: streets of width $1$
+between square blocks (hatched), and a split of width $w=1$: the two
+skeletons with their copper. Pads are the coloured discs. In
+Theorem~\ref{thm:main} the blocks are holes of the region. In
+Corollary~\ref{cor:round} they are filled with round obstacles. (b)~One
+crossing, for $w=0.8$. Green: the points where a skeleton can be, because the
+open disc of radius $w/2$ around them lies in the streets. They form a narrow
+band along the centre lines of the streets, and on the diagonals they end
+inside the dashed room of radius $1/\sqrt8$. Two nets cannot pass through one
+room.}
+\label{fig:board}
+\end{figure}
+
+\paragraph{Round obstacles in place of the squares.}
+The blocks do not have to be holes. Let the region be the whole square $R$,
+and let finitely many closed discs be obstacles, of any radii at any places;
+a disc of radius $0$ is a point. In Figure~\ref{fig:board}, imagine such
+discs in place of every hatched square. For a clearance $c\ge 0$ and a
+\emph{tolerance} $\delta\ge 0$, two things are asked:
+\begin{enumerate}[label=(B\arabic*)]
+\item \emph{The streets are free.} Every obstacle, enlarged by the clearance,
+      stays out of the streets: if its centre is $q$ and its radius $s$, the
+      open disc of radius $s+c$ around $q$ does not meet $K$, and $q$ is not
+      in $K$.
+\item \emph{The blocks are filled, up to $\delta$.} Every point $y$ of a
+      block is within $\delta$ of an obstacle enlarged by the clearance:
+      $|y-q|\le s+c+\delta$ for some obstacle with centre $q$ and radius $s$.
+\end{enumerate}
+
+\begin{corollary}\label{cor:round}
+Let round obstacles satisfy \textup{(B1)} and \textup{(B2)}. Let $w\le 1$
+with $w-2\delta>1/\sqrt2$, and let $g$, $c$, $A$, $B$ and the pads be as in
+Theorem~\ref{thm:main}. Then the instance of SPLIT with region $R$, these
+obstacles and pads, width $w$, gap $g$ and clearance $c$ has a solution if
+and only if \textup{(b)} of Theorem~\ref{thm:main} holds.
+\end{corollary}
+
+One direction is free: obstacles that stay out of the streets do not disturb
+a split that runs in the streets. For the other direction, a block that is
+filled up to $\delta$ stops a net of width $w$ as well as a solid square
+stops a net of width $w-2\delta$. The proof is in Section~\ref{sec:proof}.
+
+\emph{Arrays.} Fix an integer $k\ge 1$. Cut every block into $k\times k$
+squares of side $\tfrac1k$ and put a disc of radius $s$ at the centre of
+each, with $s+c\le\tfrac1{2k}$. Then \textup{(B1)} holds. Every point of a
+block is within $0.71/k$ of a centre, so \textup{(B2)} holds with
+$\delta=0.71/k-(s+c)$, and the corollary applies to every width $w\le 1$ with
+$w+2(s+c)-1.42/k>1/\sqrt2$. If the obstacles with their clearance touch,
+$s+c=\tfrac1{2k}$, this reads $w>1/\sqrt2+0.42/k$. So four obstacles per
+block ($k=2$) are enough for every width $0.92\le w\le 1$, and with larger
+$k$ every width above $1/\sqrt2$ is reached. The obstacles may also be
+points: for $w=1$ and $s=c=0$, $25$ points per block ($k=5$) are enough. No
+pattern is needed either. For $w=1$ any discs that satisfy \textup{(B1)}
+will do, of any sizes, as long as no point of a block is farther than $0.146$
+from an obstacle with its clearance.
+
+SPLIT asks that the obstacles lie in the region and are pairwise disjoint.
+The corollary does not need this. The obstacles of an array have both
+properties as soon as $2s<\tfrac1k$, and this holds in every instance used
+below.
+
+\begin{corollary}\label{cor:hard}
+\begin{enumerate}[label=(\alph*)]
+\item For every fixed rational $\gamma\in[0,1]$ and $\kappa\in[0,1]$, SPLIT
+      is NP-hard for two nets with gap $g=\gamma w$ and clearance
+      $c=\kappa w$, even without obstacles, when the region is a square with
+      a regular grid of square holes.
+\item The same holds for $\kappa\in[0,\tfrac14)$ when the region is a square
+      without holes and the obstacles are equal discs, four in every block in
+      a $2\times 2$ array; and for $\kappa\in[0,\tfrac1{10}]$ when the
+      obstacles are points, $25$ in every block.
+\item Unless P~$=$~NP, no polynomial-time algorithm for two nets finds a
+      split whose width is within any factor below $\sqrt2$ of the largest
+      possible width. This holds already for $g=c=0$ in a square with square
+      holes and no obstacles, and also in a square without holes whose
+      obstacles are equal discs in a $k\times k$ array in every block, or
+      points.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(a)~Theorem~\ref{thm:main} with $w=1$, $g=\gamma$ and $c=\kappa$. The region
+$K$ is closed and connected and has $O(n^2)$ corners with half-integer
+coordinates, and the pads lie in it and are pairwise disjoint. So the
+instance is written down in polynomial time, and it has a solution if and
+only if the partition can be completed. In the instances built in
+\cite{yinyang} both colours occur, so $A$ and $B$ are non-empty.
+(b)~Corollary~\ref{cor:round} for the arrays with $k=2$, $w=1$ and
+$g=\gamma$. For $\kappa>0$ let $s=\tfrac14-\kappa$, so that $s+c=\tfrac14$.
+For $\kappa=0$ let $s=0.22$; then $\delta=0.135$ and
+$1-2\delta=0.73>1/\sqrt2$. The board has $4(n-1)^2$ obstacles with rational
+centres of size $O(n)$. Since $2s<\tfrac12$, the obstacles are pairwise
+disjoint and disjoint from the pads. For points take $k=5$, $s=0$ and
+$c=\kappa\le\tfrac1{10}$; here $1-2\delta=0.716+2\kappa$.
+(c)~Let $g=c=0$. In the region $K$: if the partition can be completed, there
+is a split of width $1$. If it cannot, there is no split of any width
+$w>1/\sqrt2$: for $w\le 1$ this is Theorem~\ref{thm:main}, and a split of a
+width above $1$ is also a split of width $1$. An algorithm with a factor
+$\varrho<\sqrt2$ would find a split of width at least
+$1/\varrho>1/\sqrt2$ in the first case, so it would tell the two cases
+apart. In the square without holes take the arrays with $k\ge 5$ and any
+rational $s$ with $0\le s<\tfrac1{2k}$, so that $\delta\le 0.71/k$ and
+$1-2\delta>1/\sqrt2$. If the partition can be completed, the board has a
+split of width $1$. If it cannot, it has no split of any width $w$ with
+$w-1.42/k>1/\sqrt2$, by Corollary~\ref{cor:round} in the same way. For a
+factor $\varrho<\sqrt2$ choose $k$ with $1/\sqrt2+1.42/k<1/\varrho$.
+\end{proof}
+
+The numbers in these instances are rationals of size $O(n)$, so this is
+hardness in the strong sense. The hardness comes from the many holes or
+obstacles. The pads only mark vertices; no pad is in the way of anything.
+What these results do not cover is in Section~\ref{sec:open}.
+
+\section{Proofs}\label{sec:proof}
+
+$B(x,\rho)$ is the open disc of radius $\rho$ around $x$. A \emph{lattice
+edge} is a segment between two neighbouring points of $2\Z^2$. Two lattice
+edges without a common end are at least $2$ apart, and so are a lattice point
+and a lattice edge that does not contain it. In SPLIT, the condition on the
+boundary says that $B(x,\tfrac w2)$ lies in the region for every point $x$ of
+a skeleton.
+
+\subsection*{Proof of Theorem~\ref{thm:main}}
+
+\paragraph{Step 1: from the partition to a split.}
+Let $A'$, $B'$ be as in (b). Take a spanning tree of $G[A']$ and let $S_1$ be
+the union of the segments $p_up_v$ over its edges (the point $p_v$ if
+$A'=\{v\}$). Define $S_2$ from $B'$ in the same way.
+
+\emph{$S_i$ is a tree made of segments.} Grow the spanning tree one edge at a
+time: the new edge $uv$ goes from a vertex $u$ that is already there to a new
+vertex $v$. Its segment meets the segments already there only in $p_u$,
+because two different lattice edges meet at most in a common end.
+
+\emph{Pads and distances.} $S_1$ contains $p_v$ for every $v\in A'\supseteq A$.
+A point of $S_1$ and a point of $S_2$ lie on lattice edges without a common
+end (or one or both skeletons are single lattice points, which are at least
+$2$ from every other lattice point and from every lattice edge that does not
+contain them), so they are at least $2\ge w+g$ apart. A pad of net~2 lies
+within $\tfrac14$ of a lattice point that is not on $S_1$, so it is at least
+$\tfrac74\ge\tfrac w2+c$ from $S_1$.
+
+\emph{Region.} Let $x\in S_i$. Since $w\le 1$, the disc $B(x,\tfrac w2)$ lies
+in the street of an edge, so in $K$.
+
+This step uses $w\le 1$ but not $w>1/\sqrt2$.
+
+\paragraph{Step 2: a net visits a connected set of vertices.}
+Let $S_1$, $S_2$ be a solution. All that is used is that each $S_i$ is
+connected and meets its pads, and that
+\[
+1/\sqrt2<w\le 1,\qquad B(x,\tfrac w2)\subseteq K\ \text{for } x\in S_1\cup S_2,
+\qquad d(S_1,S_2)\ge w+g\ge w .
+\]
+Call a point $x$ \emph{allowed} if $B(x,\tfrac w2)\subseteq K$. The set $\A$
+of allowed points is closed and contains both skeletons. Let the \emph{room}
+$Q_v$ be the closed disc of radius $\rho=1/\sqrt8\approx 0.354$ around $p_v$,
+and let $V_i$ be the set of vertices whose room meets $S_i$. Pads lie in
+rooms, so $A\subseteq V_1$ and $B\subseteq V_2$. Two points of one room are at
+most $2\rho=1/\sqrt2<w$ apart, so no room meets both skeletons:
+$V_1\cap V_2=\emptyset$. What remains is that $V_1$ and $V_2$ induce connected
+subgraphs. Then they can be grown, one neighbouring vertex at a time, until
+they use every vertex, because $G$ is connected; this gives (b).
+
+For a lattice edge $e$ with midpoint $\mu$ let the \emph{diamond} $D_e$ be the
+set of points $x$ with $|x_1-\mu_1|+|x_2-\mu_2|\le 1$. The diamonds of all
+lattice edges tile the plane.
+
+\begin{lemma}\label{lem:allowed}
+\begin{enumerate}[label=(\alph*)]
+\item If the lattice edge $e$ is not an edge of $G$, every allowed point of
+      $D_e$ lies in the room of an end of $e$ that is a vertex of $G$.
+\item If $e$ is an edge of $G$, every point of $K\cap D_e$ is within
+      $\tfrac12$ of the segment $e$.
+\item If $e\ne f$ are edges of $G$ at the vertex $v$, every allowed point of
+      $D_e\cap D_f$ is closer than $\rho$ to $p_v$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Sketch]
+A point that is more than $\tfrac12$ from every lattice line is not in $K$:
+call such a point \emph{free}.
+(a)~Say $e$ goes from $p$ to $p+(2,0)$. Since the street of $e$ is missing,
+no point $y$ with $\tfrac12<y_1-p_1<\tfrac32$ and $|y_2-p_2|<\tfrac32$ is
+in $K$. An allowed point $x$ of $D_e$ has $|x_2-p_2|\le 1$, so
+$B(x,\tfrac w2)$ avoids these points only if $x$ is within
+$(1-w)/2<0.15$ of an end of $e$ in the first coordinate, and then, being in
+$D_e$, also in the second. That end is a vertex of $G$, because no street
+comes so close to a lattice point without an edge, and $x$ is in its room.
+(b)~In $D_e$ no lattice line is nearer than the line through $e$. So a point
+of $D_e$ that is more than $\tfrac12$ from that line is free.
+(c)~Two diamonds at $p_v$ share only $p_v$ (opposite edges) or a piece of a
+diagonal (perpendicular edges). Let $x=p_v+t\,(\pm1,\pm1)$ with
+$0\le t\le 1$. If $t>\tfrac12$ then $x$ is free. Otherwise the points just
+beyond the corner $q=p_v+\tfrac12(\pm1,\pm1)$ of the block are free, so
+$|x-q|=\sqrt2\,(\tfrac12-t)$ is at least $\tfrac w2>\tfrac{\sqrt2}4$. Hence
+$t<\tfrac14$ and $|x-p_v|=\sqrt2\,t<\rho$. This is the dashed room in
+Figure~\ref{fig:board}(b).
+\end{proof}
+
+For an edge $e=uv$ of $G$ let the \emph{piece} $M_e$ be the set of allowed
+points of $D_e$ outside the open discs of radius $\rho$ around $p_u$ and
+$p_v$. By the lemma, $\A$ is covered by the rooms and the pieces. The rooms
+are pairwise disjoint, since their centres are at least $2$ apart. The pieces
+are closed and pairwise disjoint: for two edges at a common vertex by (c), and
+for other edges because both pieces are within $\tfrac12$ of their segments,
+which are $2$ apart. And $M_e$ meets no room except $Q_u$ and $Q_v$, again
+by (b).
+
+Now fix $i$ and a vertex $a\in V_i$. Let $U$ be the set of vertices that can
+be reached from $a$ by a path in $G$ whose vertices are all in $V_i$. Let $F$
+be the union of the rooms of $U$ and of the pieces with an end in $U$, and
+$F'$ the union of all other rooms and pieces. Both are closed and together
+they cover $S_i$. By the three facts above, a point of $S_i$ in $F\cap F'$
+would have to lie in a piece $M_{uv}$ with $u\in U$ and in the room of a
+vertex outside $U$, which can only be $Q_v$; but then $v\in V_i$ is a
+neighbour of $u$, so $v\in U$. Since $S_i$ is connected and meets $F$, it
+lies in $F$, and every vertex of $V_i$ is in $U$. \qed
+
+\subsection*{Proof of Corollary~\ref{cor:round}}
+
+\paragraph{From the partition to a split.}
+Take the skeletons of Step~1. They are a solution in the streets, so what has
+to be added is the distance to the obstacles. Let $x\in S_i$; then
+$B(x,\tfrac w2)\subseteq K\subseteq R$. Take an obstacle with centre $q$ and
+radius $s$ and suppose that $|x-q|<\tfrac w2+s+c$. If $s+c=0$, then $q$ lies
+in $B(x,\tfrac w2)$, so in $K$. Otherwise the open discs $B(x,\tfrac w2)$ and
+$B(q,s+c)$ meet, in a point of $K$. Both contradict \textup{(B1)}. So
+$|x-q|\ge\tfrac w2+s+c$, and every point of the obstacle is at least
+$\tfrac w2+c$ from $x$.
+
+\paragraph{From a split to the partition.}
+Let $S_1$, $S_2$ be a solution in $R$ and put
+\[
+w'=w-2\delta,\qquad g'=g+2\delta,\qquad c'=c+\delta .
+\]
+\emph{Claim: $B(x,\tfrac{w'}2)\subseteq K$ for every point $x$ of a skeleton.}
+We know that $B(x,\tfrac w2)\subseteq R$ and that $x$ is at least
+$\tfrac w2+c$ from every point of every obstacle, so $|x-q|\ge\tfrac w2+c+s$
+for every obstacle with centre $q$ and radius $s$. Let
+$|x-y|<\tfrac w2-\delta$, so $y\in R$. If $y$ were outside $K$, it would be a
+point of a block, and by \textup{(B2)} some obstacle would have
+$|y-q|\le s+c+\delta$, so that $|x-q|<\tfrac w2+s+c$. This is impossible.
+
+So the same two skeletons are a solution of the instance of
+Theorem~\ref{thm:main}, in the region $K$ without obstacles, for the width
+$w'$, the gap $g'$ and the clearance $c'$. The distances that are asked for
+have not changed, because $w'+g'=w+g$ and $\tfrac{w'}2+c'=\tfrac w2+c$. Since
+$1/\sqrt2<w'\le 1$, Theorem~\ref{thm:main} gives (b). \qed
+
+\section{What the computer checked}\label{sec:lean}
+
+The proof is formalised in Lean~4 with the library Mathlib \cite{lean4,mathlib}
+(eighteen files, about 9400 lines, at
+\url{https://github.com/atuzlak/kicad-splitplane/tree/main/proof}). It builds without \lean{sorry},
+and the theorems below depend only on the three standard axioms
+\lean{propext}, \lean{Classical.choice}, \lean{Quot.sound}. In the Lean files
+the streets are called corridors.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.43\textwidth}p{0.52\textwidth}@{}}
+\toprule
+Lean theorem & Statement\\
+\midrule
+\endhead
+\lean{rectGrid\_hasTreeSplit\_iff\_general} & Theorem~\ref{thm:main}, for the
+  $m\times n$ grid graph with $m\ge 2$, $n\ge 1$, and for any distance
+  $L\ge\tfrac32$ between neighbouring vertices in place of $2$\\
+\lean{rectGrid\_hasSplit\_iff\_general} & the same when a skeleton is any
+  connected finite union of segments, which may contain a cycle\\
+\lean{GridEmbedding.}\allowbreak\lean{hasTreeSplit\_iff\_of\_width} & the
+  same for any finite graph drawn on the lattice in which every vertex has a
+  neighbour, with two disjoint connected
+  subgraphs through $A$ and $B$ in place of the partition; this contains
+  Lemma~\ref{lem:allowed}\\
+\lean{partitionCompletion\_iff} & in a connected graph, two disjoint connected
+  sets can be completed to a partition\\
+\lean{rectGrid\_corridors\_isClosed}, \lean{rectGrid\_corridors\_isConnected},
+  \lean{pad\_subset\_corridors}, \lean{pads\_disjoint} & the region $K$ is
+  closed and connected, and the pads lie in it and are pairwise disjoint\\
+\lean{rectGrid\_hasTreeSplitRound\_iff}, \lean{rectGrid\_hasSplitRound\_iff} &
+  Corollary~\ref{cor:round}, with trees and with unions of segments\\
+\lean{IsSplitOf.shrink\_of\_blocked}, \lean{round\_blocked},
+  \lean{round\_free} & the two parts of its proof\\
+\lean{vias\_subset\_pinholes}, \lean{pinhole\_not\_mem\_corridors},
+  \lean{pinhole\_ball\_disjoint}, \lean{vias\_dense} & the arrays satisfy
+  \textup{(B1)} and \textup{(B2)}\\
+\lean{rectGrid\_hasTreeSplitObst\_vias\_iff} & the arrays written out: equal
+  discs in a $k\times k$ array, any $\delta\ge 0$ with
+  $0.71/k\le s+c+\delta$\\
+\lean{rectGrid\_hasTreeSplitObst\_}\allowbreak\lean{vias\_iff\_touching},
+  \lean{rectGrid\_hasTreeSplitObst\_}\allowbreak\lean{four\_vias\_iff} & the
+  case $s+c=\tfrac1{2k}$, written with $w-\tfrac{21}{50k}>1/\sqrt2$; four
+  obstacles per block and $\tfrac{23}{25}\le w\le 1$\\
+\lean{rectGrid\_width\_gap\_tree}, \lean{rectGrid\_width\_gap\_vias},
+  \lean{rectGrid\_width\_gap\_round} & the statements about widths in
+  Corollary~\ref{cor:hard}(c), with $0\le g\le 1$: for the square holes,
+  with $c=0$; for the arrays; and for any obstacles with $c\le\tfrac54$ and
+  $\delta\le\tfrac17$\\
+\lean{legal\_vias} & for $2s<\tfrac1k$ the obstacles of an array and the
+  pads lie in the square and are pairwise disjoint\\
+\lean{yesInstanceVias}, \lean{noInstanceVias} & a square with four round
+  obstacles, once with a split and once without, so the corollary is not
+  empty\\
+\lean{IsTreeSkeleton.}\allowbreak\lean{not\_injective\_of\_circle} & a tree in
+  the sense of Section~1 contains no simple closed curve\\
+\lean{rectGrid\_hasTreeSplitAvoiding\_iff},
+  \lean{GridEmbedding.}\allowbreak\lean{hasTreeSplitAvoiding\_iff} &
+  Remark~\ref{rem:shapes}: any region, obstacles of any shape; and any graph
+  drawn on the lattice\\
+\lean{rectGrid\_hasTreeSplitObst\_}\allowbreak\lean{iff\_of\_width},
+  \lean{discs\_width\_bound\_limit\_tree} & Remark~\ref{rem:discs}: one round
+  obstacle per block\\
+\lean{plus\_width\_bound\_sharp\_tree} & Remark~\ref{rem:sharp}: the bound
+  $1/\sqrt2$ cannot be lowered\\
+\bottomrule
+\end{longtable}
+
+\noindent Not checked by Lean:
+\begin{itemize}
+\item The cited theorem \cite[Theorem~2]{yinyang}, and the notion ``NP-hard''
+      itself. Corollary~\ref{cor:hard} is Theorem~\ref{thm:main} and
+      Corollary~\ref{cor:round} plus that citation plus the remark that the
+      boards are easy to write down. The numbers for $s=0.22$ and for $k=5$
+      in its proof are instances of
+      \lean{rectGrid\_hasTreeSplitObst\_vias\_iff} that are not stated
+      separately.
+\item That the Lean definitions say what Section~1 says. They are short and
+      printed in the appendix. The differences I know of: the plane is
+      $\mathbb{C}$ with its usual distance; ``$S\subset P$ and
+      $d(S,\partial P)\ge w/2$'' is written as ``the open disc of radius
+      $w/2$ around every point of $S$ lies in $P$''; in
+      Corollary~\ref{cor:round} the obstacles are given as a set of pairs
+      (centre, radius), which need not be finite, and a skeleton has to be at
+      least $\tfrac w2+c$ from every point of their union; an obstacle of
+      radius $0$ is its centre.
+\item That the definition of a tree in Section~1, which is how
+      \lean{IsTreeSkeleton} is defined, is the usual notion: a connected
+      finite union of segments that contains no simple closed curve. Lean
+      checks one direction: a set built in this way contains no simple closed
+      curve.
+\end{itemize}
+
+\section{Remarks and questions}\label{sec:open}
+
+\begin{enumerate}
+\item\label{rem:shapes} \textbf{Other shapes, other gaps.} The proof of
+      Corollary~\ref{cor:round} never uses that the obstacles are round or
+      that the region is a rectangle. The general Lean theorem is stated for
+      any region $P\supseteq K$ and any set $T$ of obstacle points such that
+      no point of $T$ is in $K$ or closer than $c$ to it, and every point of
+      $P$ outside $K$ is within $\delta$ of a point outside $P$ or within
+      $\delta+c$ of a point of $T$. (Corollary~\ref{cor:round} uses a variant
+      with a slightly weaker first condition, which also allows an obstacle
+      to touch a street when $c=0$.) So round holes do the same as round
+      obstacles, and so do holes and obstacles of any other shape.
+      Theorem~\ref{thm:main} is the case $P=K$, $T=\emptyset$, $\delta=0$.
+      Neighbouring vertices may also be any distance $L\ge\tfrac32$ apart in
+      place of $2$, with $w+g\le L$ and $\tfrac w2+c+\tfrac14\le L$; a larger
+      $L$ gives every ratio $g/w$.
+\item\label{rem:discs} \textbf{One round obstacle per block.} Take $k=1$ in
+      the arrays: one disc of radius $s$ in the middle of every block with
+      $s+c=\tfrac12$, so that a net of width $1$ just fits between two
+      neighbouring discs. Corollary~\ref{cor:round} does not cover this
+      board: the corners of a block are $(\sqrt2-1)/2\approx 0.207$ from the
+      disc with its clearance, more than the tolerance allows. The
+      equivalence holds there all the same for $0.93\le w\le 1$, by the same
+      proof with other numbers in Lemma~\ref{lem:allowed}(c); this is also
+      checked in Lean. For $g=0$ it fails for every $w\le 0.914$, on the
+      board of the $5\times 3$ grid graph, where two nets pass through one
+      crossing. Between $0.914$ and $0.93$ I do not know.
+\item \textbf{What the construction needs, and what is known without it.}
+      The boards above have many pads and many holes or obstacles, and a net
+      fits nowhere except in the streets. With a constant number of pads and
+      holes the problem can be solved in polynomial time: go through all
+      homotopy types and, for each type, inflate the wires, by continuous
+      homotopic routing \cite{gao} or as in drawing graphs with fat edges
+      \cite{fatedges} (V.~Polishchuk, personal communication). The number of
+      holes is in the exponent of the number of homotopy types, so this does
+      not extend to many holes, which fits Theorem~\ref{thm:main}. For
+      obstacles that are small and far apart compared with the width, he
+      remarks that at some point every instance becomes feasible. As far as I
+      know the following are open. Is the problem hard in a simple polygon
+      without obstacles, where only the pads of the other net are in the way,
+      when the number of pads is not bounded? Is it hard with a bounded
+      number of holes and obstacles and many pads?
+\item\label{rem:sharp} \textbf{The bound $1/\sqrt2$ is sharp for this
+      proof.} The proof of Theorem~\ref{thm:main} works for any finite graph
+      drawn on the lattice in which every vertex has a neighbour, not only
+      for grid graphs. Take the graph that consists
+      of one vertex and its four neighbours (a plus), with pads of net~1 at
+      the west and north leaves and of net~2 at the south and east leaves,
+      its four streets as the region, and $g=c=0$. The graph has no two
+      disjoint connected subgraphs through these pads. But for every
+      $w\le 1/\sqrt2$ there is a split: each net cuts one of two opposite
+      corners of the crossing. So a factor above $\sqrt2$ for the largest
+      width needs another construction. Is there one, or is there an
+      algorithm with a constant factor?
+\item \textbf{Two nets with gap zero} is the cleanest case: two
+      interior-disjoint thick trees through prescribed discs. I did not find
+      this in the literature. The hardness of routing a single thick wire
+      that must not overlap itself \cite{wriggling} does not apply directly,
+      because here a net may touch itself.
+\item \textbf{Many nets with two pads each} are thick disjoint paths with
+      endpoints inside the region. I do not know what is known there.
+\item \textbf{Membership in NP} is not claimed for SPLIT in general. A
+      solution may need many segments, or coordinates that are not obviously
+      of polynomial size. On the boards of Theorem~\ref{thm:main} and
+      Corollary~\ref{cor:round} the problem is in NP by the equivalence.
+\end{enumerate}
+
+\paragraph{Acknowledgement.} I thank Valentin Polishchuk for the suggestion
+to emulate a hard problem on planar graphs by corridors, and for his comments
+on the result.
+
+\begin{thebibliography}{9}\small
+\bibitem{yinyang} E.~D. Demaine, J.~Lynch, M.~Rudoy, Y.~Uno. Yin-Yang puzzles
+  are NP-complete. \emph{Proc.\ 33rd Canadian Conference on Computational
+  Geometry (CCCG 2021)}. arXiv:2106.15585.
+\bibitem{wriggling} I.~Kostitsyna, V.~Polishchuk. Simple wriggling is hard
+  unless you are a fat hippo. \emph{Theory of Computing Systems} 50:93--110,
+  2012. Conference version in \emph{Fun with Algorithms (FUN 2010)}, LNCS 6099,
+  pages 272--283. arXiv:1005.5413.
+\bibitem{gao} S.~Gao, M.~Jerrum, M.~Kaufmann, K.~Mehlhorn, W.~R\"ulling,
+  C.~Storb. On continuous homotopic one layer routing. \emph{Proc.\ 4th
+  Symposium on Computational Geometry (SoCG 1988)}, pages 392--402.
+\bibitem{fatedges} C.~A. Duncan, A.~Efrat, S.~G. Kobourov, C.~Wenk. Drawing
+  with fat edges. \emph{International Journal of Foundations of Computer
+  Science} 17(5):1143--1163, 2006. Conference version in \emph{Graph Drawing
+  (GD 2001)}, LNCS 2265, pages 162--177.
+\bibitem{lean4} L.~de Moura, S.~Ullrich. The Lean 4 theorem prover and
+  programming language. \emph{CADE 28}, 2021.
+\bibitem{mathlib} The mathlib Community. The Lean mathematical library.
+  \emph{CPP 2020}.
+\end{thebibliography}
+
+\appendix
+\section{The Lean statements}
+
+Theorem~\ref{thm:main}, Corollary~\ref{cor:round} and the definitions they are
+about, copied from the source files. \lean{ball} and \lean{closedBall} are the
+open and the closed disc, \lean{segment ℝ a b} is the straight segment,
+\lean{Fin m} is $\{0,\dots,m-1\}$, and \lean{pathGraph m □ pathGraph n} is
+Mathlib's product of two paths, the $m\times n$ grid graph. The letters
+\lean{R} and \lean{B} in the definitions are the two sets of vertices with
+pads. \lean{corridors L 1} is the set $K$ when neighbouring vertices are $L$
+apart; the theorem of Section~2 is the case $L=2$.
+
+\begin{Verbatim}[fontsize=\small]
+structure IsSplitOf (P : Set E) (w g c r : ℝ) (pos : V → E) (R B : Set V)
+    (S₁ S₂ : Set E) : Prop where
+  conn₁ : IsConnected S₁
+  conn₂ : IsConnected S₂
+  inside₁ : ∀ x ∈ S₁, ball x (w / 2) ⊆ P
+  inside₂ : ∀ x ∈ S₂, ball x (w / 2) ⊆ P
+  reach₁ : ∀ v ∈ R, (S₁ ∩ closedBall (pos v) r).Nonempty
+  reach₂ : ∀ v ∈ B, (S₂ ∩ closedBall (pos v) r).Nonempty
+  sep : ∀ x ∈ S₁, ∀ y ∈ S₂, w + g ≤ dist x y
+  clear₁ : ∀ x ∈ S₁, ∀ v ∈ B, ∀ y ∈ closedBall (pos v) r, w / 2 + c ≤ dist x y
+  clear₂ : ∀ x ∈ S₂, ∀ v ∈ R, ∀ y ∈ closedBall (pos v) r, w / 2 + c ≤ dist x y
+
+inductive IsTreeSkeleton : Set E → Prop
+  | point (p : E) : IsTreeSkeleton {p}
+  | attach {S : Set E} (a b : E) : IsTreeSkeleton S → a ∈ S →
+      segment ℝ a b ∩ S = {a} → IsTreeSkeleton (S ∪ segment ℝ a b)
+
+theorem IsTreeSkeleton.not_injective_of_circle {S : Set E} (hS : IsTreeSkeleton S)
+    {γ : Circle → E} (hγ : Continuous γ) (hγS : ∀ z, γ z ∈ S) : ¬Function.Injective γ
+
+def HasTreeSplit (P : Set E) (w g c r : ℝ) (pos : V → E) (R B : Set V) : Prop :=
+  ∃ S₁ S₂, IsSplitOf P w g c r pos R B S₁ S₂ ∧ IsTreeSkeleton S₁ ∧ IsTreeSkeleton S₂
+
+def ConnIn (G : SimpleGraph V) (A : Set V) : Prop :=
+  A.Nonempty ∧ ∀ u ∈ A, ∀ v ∈ A,
+    Relation.ReflTransGen (fun a b => G.Adj a b ∧ a ∈ A ∧ b ∈ A) u v
+
+def PartitionCompletion (G : SimpleGraph V) (A B : Set V) : Prop :=
+  ∃ A' B' : Set V, A ⊆ A' ∧ B ⊆ B' ∧ Disjoint A' B' ∧ A' ∪ B' = Set.univ ∧
+    ConnIn G A' ∧ ConnIn G B'
+
+noncomputable def latticePt (L : ℝ) (a : ℤ × ℤ) : ℂ := ⟨L * a.1, L * a.2⟩
+
+-- for a graph G drawn on the lattice by  e.coord : V → ℤ × ℤ :
+noncomputable def pos (e : GridEmbedding G) (L : ℝ) (v : V) : ℂ :=
+  latticePt L (e.coord v)
+
+def corridors (e : GridEmbedding G) (L w : ℝ) : Set ℂ :=
+  {x | ∃ u v, G.Adj u v ∧ ∃ p ∈ segment ℝ (e.pos L u) (e.pos L v),
+    |x.re - p.re| ≤ w / 2 ∧ |x.im - p.im| ≤ w / 2}
+
+abbrev rectGrid (m n : ℕ) : SimpleGraph (Fin m × Fin n) :=
+  SimpleGraph.pathGraph m □ SimpleGraph.pathGraph n
+
+theorem rectGrid_hasTreeSplit_iff_general (m n : ℕ) {w g c L : ℝ} (hL : 3 / 2 ≤ L)
+    (hw0 : 0 < w) (hw : 1 < 2 * w ^ 2) (hw1 : w ≤ 1) (hg : 0 ≤ g) (hgL : w + g ≤ L)
+    (hc : w / 2 + c + 1 / 4 ≤ L) {A B : Set (Fin (m + 2) × Fin (n + 1))} (hA : A.Nonempty)
+    (hB : B.Nonempty) :
+    HasTreeSplit ((rectGridEmbedding (m + 2) (n + 1)).corridors L 1) w g c (1 / 4)
+        ((rectGridEmbedding (m + 2) (n + 1)).pos L) A B ↔
+      PartitionCompletion (rectGrid (m + 2) (n + 1)) A B
+\end{Verbatim}
+
+\noindent The drawing \lean{rectGridEmbedding m n} puts the vertex
+\lean{(i, j)} at the lattice point \lean{(i, j)}, so \lean{pos 2} puts it at
+$(2i,2j)$. For Corollary~\ref{cor:round}, \lean{O} is the set of obstacles as
+pairs (centre, radius), and \lean{discRect (m+1) n} is the rectangle
+$[-\tfrac12,2m+\tfrac52]\times[-\tfrac12,2n+\tfrac12]$ of the
+$(m+2)\times(n+1)$ grid graph; for the $n\times n$ grid of Section~2 it is
+the square $R$.
+
+\begin{Verbatim}[fontsize=\small]
+def HasTreeSplitAvoiding (P : Set ℂ) (w g c r : ℝ) (pos : V → ℂ) (R B : Set V)
+    (T : Set ℂ) : Prop :=
+  ∃ S₁ S₂, IsSplitOf P w g c r pos R B S₁ S₂ ∧ IsTreeSkeleton S₁ ∧ IsTreeSkeleton S₂ ∧
+    ∀ x ∈ S₁ ∪ S₂, ∀ t ∈ T, w / 2 + c ≤ dist x t
+
+noncomputable def discUnion (O : Set (ℂ × ℝ)) : Set ℂ := ⋃ o ∈ O, closedBall o.1 o.2
+
+def discRect (M N : ℤ) : Set ℂ :=
+  {x | -(1 / 2) ≤ x.re ∧ x.re ≤ 2 * (M : ℝ) + 1 / 2 ∧ -(1 / 2) ≤ x.im ∧
+    x.im ≤ 2 * (N : ℝ) + 1 / 2}
+
+theorem rectGrid_hasTreeSplitRound_iff (m n : ℕ) {w g c δ : ℝ} {O : Set (ℂ × ℝ)}
+    (hδ0 : 0 ≤ δ) (hwδ : 0 < w - 2 * δ) (hw : 1 < 2 * (w - 2 * δ) ^ 2) (hw1 : w ≤ 1)
+    (hg : 0 ≤ g) (hgw : w + g ≤ 2) (hc0 : 0 ≤ c) (hc : w / 2 + c + 1 / 4 ≤ 2)
+    (hrad : ∀ o ∈ O, 0 ≤ o.2)
+    (hfree : ∀ o ∈ O, o.1 ∉ (rectGridEmbedding (m + 2) (n + 1)).corridors 2 1 ∧
+      Disjoint (ball o.1 (o.2 + c)) ((rectGridEmbedding (m + 2) (n + 1)).corridors 2 1))
+    (hblocked : ∀ y ∈ discRect ((m : ℤ) + 1) (n : ℤ),
+      y ∉ (rectGridEmbedding (m + 2) (n + 1)).corridors 2 1 →
+      ∃ o ∈ O, dist y o.1 ≤ o.2 + c + δ)
+    {A B : Set (Fin (m + 2) × Fin (n + 1))} (hA : A.Nonempty) (hB : B.Nonempty) :
+    HasTreeSplitAvoiding (discRect ((m : ℤ) + 1) (n : ℤ)) w g c (1 / 4)
+        ((rectGridEmbedding (m + 2) (n + 1)).pos 2) A B (discUnion O) ↔
+      PartitionCompletion (rectGrid (m + 2) (n + 1)) A B
+\end{Verbatim}
+
+\end{document}

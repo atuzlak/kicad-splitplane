@@ -96,15 +96,41 @@ features, the wires that are forced to cross it must fit side by side
 [Cole–Siegel 1984, Leiserson–Maley 1985, Maley 1987, Gao et al. 1988]. A cut
 that is too short is a proof that this topology cannot be routed.
 
-**(e) With a free topology, the graph versions are NP-hard.** Deciding whether
-a planar graph contains two vertex-disjoint connected subgraphs through two
-given sets of terminals is NP-hard [Gray et al.]. Many two-terminal nets on a
-grid are NP-complete [Kramer–van Leeuwen 1984, Richards 1984]. Thick
-non-crossing paths with two ends each, in a polygonal domain with holes, are
-NP-hard when the number of holes is unbounded [Polishchuk–Mitchell 2007].
-These make it plausible that SPLIT is NP-hard. None of them proves it: here
-the obstacles are disks in the plane, not an arbitrary planar graph, and the
-nets have many terminals.
+**(e) With a free topology, SPLIT is NP-hard, already for two nets.** Take the
+$n \times n$ grid graph, make every edge a street of width 1 and leave the
+squares between the streets as holes of the board. Put a terminal at some of
+the vertices, of net 1 or of net 2. For every width $1/\sqrt2 < w \le 1$ and
+every gap $g \ge 0$ with $w + g \le 2$, this board has a split exactly if the
+remaining vertices can be given to the two nets so that each net's vertices
+induce a connected subgraph. That graph problem is NP-complete [Demaine et
+al. 2021]. Consequences:
+
+- SPLIT is NP-hard for two nets, for every fixed ratio $g/w$ from 0 to 1.
+- MAX-WIDTH cannot be approximated within any factor below $\sqrt2$ in
+  polynomial time, unless P = NP.
+- The holes are not needed. A square hole can be replaced by round obstacles
+  inside it, so both statements also hold on a board without holes whose only
+  obstacles are disks. For the hardness, four disks per square are enough; for
+  a factor close to $\sqrt2$ it takes more.
+
+The proof is in [the note](../proof/split-two-nets.pdf), and the equivalence
+between the board and the graph problem is checked in Lean
+([proof/lean](../proof/lean)). It is not peer-reviewed.
+
+The hard boards are artificial: many terminals, and many holes or obstacles
+that leave no room except the streets. Both are needed. With a constant
+number of terminals, holes and obstacles the problem can be solved in
+polynomial time,
+by going through all topologies and, for each one, making the wires as thick
+as they can be [Gao et al. 1988, Duncan et al. 2006] (V. Polishchuk, personal
+communication). The number of topologies grows exponentially with the number
+of holes.
+
+Hardness was known before for related problems: two vertex-disjoint connected
+subgraphs through two given sets of terminals in a planar graph [Gray et
+al.], many two-terminal nets on a grid [Kramer–van Leeuwen 1984, Richards
+1984], and thick non-crossing paths with two ends each in a polygonal domain
+with an unbounded number of holes [Polishchuk–Mitchell 2007].
 
 ## 4. Closest prior work
 
@@ -124,13 +150,18 @@ first stage of Liang et al. Liao et al. and Liang et al. both call automatic
 power-plane generation an open problem in practice. (Of Lin et al. only the
 abstract was available for this write-up.) To my knowledge the exact question above (free topology, many
 terminals per net, widths, obstacles, and a proof when there is no solution)
-has not been posed or classified.
+had not been posed. Its complexity in general is settled in 3(e); what is left
+is in section 5.
 
 ## 5. Open questions
 
-1. **Complexity.** Is SPLIT NP-hard? Already for two nets? Is it polynomial
-   for a fixed number of nets? In a simple polygon without obstacles, where
-   only the terminals of the other nets are in the way?
+1. **Complexity, what is left.** SPLIT is NP-hard for two nets when there are
+   many terminals and many holes or obstacles, and polynomial when both
+   numbers are constant (3e). In between: is it hard in a simple polygon
+   without obstacles, where only the terminals of the other nets are in the
+   way, when there are many terminals? Is it hard with a bounded number of
+   holes and obstacles? And for MAX-WIDTH: is there an algorithm with a
+   constant factor, or is a factor above $\sqrt2$ hard as well?
 2. **Certificates.** When there is no split, is there a short proof? For a
    given topology one overfull cut is enough (3d). What replaces it when the
    topology is free?
@@ -402,6 +433,10 @@ returned on the day of the first run; the later runs use the same list.
   [arXiv:1509.05681](https://arxiv.org/abs/1509.05681)
 - R. Cole, A. Siegel. River routing every which way, but loose. FOCS 1984.
   [doi:10.1109/SFCS.1984.715902](https://doi.org/10.1109/SFCS.1984.715902)
+- E. D. Demaine, J. Lynch, M. Rudoy, Y. Uno. Yin-Yang puzzles are NP-complete.
+  CCCG 2021. [arXiv:2106.15585](https://arxiv.org/abs/2106.15585)
+- C. A. Duncan, A. Efrat, S. G. Kobourov, C. Wenk. Drawing with fat edges.
+  Int. J. Found. Comput. Sci. 17(5), 1143–1163, 2006.
 - A. Efrat, Y. Hu, S. Kobourov, S. Pupyrev. MapSets: visualizing embedded and
   clustered graphs. J. Graph Algorithms Appl. 19(2), 571–593, 2015.
   [doi:10.7155/jgaa.00364](https://doi.org/10.7155/jgaa.00364)
@@ -435,6 +470,8 @@ returned on the day of the first run; the later runs use the same list.
   ICs. DAC 2024. [doi:10.1145/3649329.3657315](https://doi.org/10.1145/3649329.3657315)
 - F. M. Maley. Single-layer wire routing. PhD thesis, MIT, 1987.
   [hdl:1721.1/14657](https://hdl.handle.net/1721.1/14657)
+- A. Tuzlak. The split-plane problem is NP-hard, already for two nets. Note,
+  December 2026. [proof/split-two-nets.pdf](../proof/split-two-nets.pdf)
 - V. Polishchuk, J. S. B. Mitchell. Thick non-crossing paths and minimum-cost
   flows in polygonal domains. SoCG 2007, 56–65.
   [doi:10.1145/1247069.1247079](https://doi.org/10.1145/1247069.1247079)
