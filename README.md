@@ -172,7 +172,7 @@ r.currents           # {"5V": {"amps": 3, "needs_mm": 3.56, "narrowest_mm": None
 The tool is a heuristic: when it fails, it cannot say whether the board has no split or whether it did not find one. The geometric problem underneath (one tree per net through all its vias, with a minimum width and a gap, among obstacles; or a proof that there is none) is NP-hard, already for two nets, so no fast method can always say, unless P = NP. The boards that make it hard are artificial; for boards like real ones most questions are open.
 
 - [docs/split-plane-problem.md](docs/split-plane-problem.md): the formal statement, what is known, open questions, and how well the tool does.
-- [proof/](proof/): the NP-hardness proof, as a [ten-page note](proof/split-two-nets.pdf) and a Lean 4 proof of its main equivalence. Not peer-reviewed.
+- [proof/](proof/): the NP-hardness proof, as a [ten-page note](proof/split-two-nets.pdf) and a Lean 4 proof of its main equivalence ([doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271)). Not peer-reviewed.
 - [bench/](bench/): the benchmark behind those numbers. `bench/splitbench.py` generates boards with a known valid split and random boards, `bench/realboards.py` runs the tool on open-source boards from GitHub.
 
 In short: 99% of the test boards with a known split are solved when there is about three times the minimum width of room, 94% when there is twice (0.6.0: 98% and 73%).

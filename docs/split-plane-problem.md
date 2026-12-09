@@ -471,7 +471,8 @@ returned on the day of the first run; the later runs use the same list.
 - F. M. Maley. Single-layer wire routing. PhD thesis, MIT, 1987.
   [hdl:1721.1/14657](https://hdl.handle.net/1721.1/14657)
 - A. Tuzlak. The split-plane problem is NP-hard, already for two nets. Note,
-  December 2026. [proof/split-two-nets.pdf](../proof/split-two-nets.pdf)
+  December 2026. [proof/split-two-nets.pdf](../proof/split-two-nets.pdf),
+  [doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271)
 - V. Polishchuk, J. S. B. Mitchell. Thick non-crossing paths and minimum-cost
   flows in polygonal domains. SoCG 2007, 56–65.
   [doi:10.1145/1247069.1247079](https://doi.org/10.1145/1247069.1247079)
