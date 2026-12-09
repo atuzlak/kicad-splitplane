@@ -20,6 +20,8 @@ on a board without holes.
 | `note/` | Its LaTeX source, the figure and the script that draws it. Build with `lualatex split-two-nets.tex`, twice. |
 | `lean/` | A Lean 4 proof of the equivalence "the board has a split if and only if the colouring can be completed" (18 files, about 9400 lines, on top of Mathlib). [lean/README.md](lean/README.md) says what is proved, what is not, and how to check it. |
 
+Citable copy of the note and these files: [doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271).
+
 Status: not peer-reviewed. The argument was worked out with Claude, an AI
 assistant. Lean checks the equivalence; it does not check the cited theorem,
 nor that the formal definitions say what the problem statement says. The note
