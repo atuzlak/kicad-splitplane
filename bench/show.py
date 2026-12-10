@@ -5,6 +5,7 @@ second attempt (width first) was the better one, the first attempt is shown too.
 
     python bench/show.py out.png planted 6 --pitch 2.5 --style maze --density 0.5 --k 3
     python bench/show.py out.png walled 3 --pitch 3 --style maze --density 0.2 --k 6 --walls 0.5
+    python bench/show.py out.png streets 8 --k 6 --nx 9 --ny 7 --style blob --density 0.4
 """
 from __future__ import annotations
 
@@ -53,19 +54,23 @@ def main():
     ap.add_argument("--walls", type=float, default=0.5)
     ap.add_argument("--m", type=int, default=6)
     ap.add_argument("--n_obs", type=int, default=0)
+    ap.add_argument("--nx", type=int, default=7, help="streets: blocks across")
+    ap.add_argument("--ny", type=int, default=5, help="streets: blocks down")
     ap.add_argument("--res", type=float, default=0.5)
     a = ap.parse_args()
     params = {p: getattr(a, p) for p in b.PARAMS[a.family]}
     inst = b.make(a.family, params, a.seed)
-    result = sp.compute(inst["text"], b.LAYER, inst["nets"], res=a.res)
+    kw = {"res": a.res, **inst.get("kw", {})}             # the street boards need their keepouts left free
+    result = sp.compute(inst["text"], b.LAYER, inst["nets"], **kw)
     panels = [("kicad-splitplane: " + ("solved" if result.ok else "not solved"), result)]
     if any("width first" in line for line in result.log):       # also what the first attempt gave
-        first = sp.compute(inst["text"], b.LAYER, inst["nets"], res=a.res, retry=False)
+        first = sp.compute(inst["text"], b.LAYER, inst["nets"], retry=False, **kw)
         panels = [("halfway borders: " + ("solved" if first.ok else "not solved"), first),
-                  ("width first: " + ("solved" if result.ok else "not solved"), result)]
+                  (("another order of the nets, width first: " if any("another order" in line for line in result.log)
+                    else "width first: ") + ("solved" if result.ok else "not solved"), result)]
     if inst["planted"]:
         planted = sp.Result(None, inst["planted"], result.seeds, result.outline, b.LAYER, True, [],
-                            result.holes, result.params)
+                            result.holes, result.params, result.keepouts)
         panels.insert(0, ("a valid split (planted)", planted))
     fig, axes = plt.subplots(1, len(panels), figsize=(7.5 * len(panels), 5.6), squeeze=False)
     for ax, (title, r) in zip(axes[0], panels):

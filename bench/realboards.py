@@ -196,8 +196,12 @@ def run_one(job):
         r = sp.compute(text, layer, nets, retry=retry)
         b = r.outline.bounds
         gap = r.params["gap"]
-        if any("width first" in line for line in r.log):  # the second attempt was the better one
+        if any("width first" in line for line in r.log):  # a later attempt was the better one
             out["width_first"] = True
+        if any("another order" in line for line in r.log):
+            out["other_order"] = True
+        if r.impossible:                                 # nets that no split can join at the minimum width
+            out["impossible"] = len(r.impossible)
         out.update(ok=bool(r.ok), kinds=classify(r.log), seeds=len(r.seeds), holes=len(r.holes),
                    size=[round(b[2] - b[0], 1), round(b[3] - b[1], 1)],
                    joined=sum(joined(sp, sp.simulate_fill(r.regions[n], n, r.holes, gap / 2, seeds=r.seeds),
@@ -256,6 +260,10 @@ def table(path):
               f"designer {sum(r['designer']['joined'] == r['designer']['seeds'] for r in both)} boards; "
               f"no neck under 1 mm: tool {sum('neck' not in r['kinds'] for r in both)}, "
               f"designer {sum(r['designer']['necks'] == 0 for r in both)} boards")
+    failed = [r for r in used if not r["ok"] and "joined" in r]
+    if failed:
+        print(f"  of the {len(failed)} boards with warnings: on {sum(1 for r in failed if r.get('impossible'))} the tool "
+              "proves that at least one net cannot be joined at the minimum width by any split")
     line("all usable boards", used)
     line("layer already split by designer", [r for r in used if r.get("designer_split")])
     line("other boards", [r for r in used if not r.get("designer_split")])

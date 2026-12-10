@@ -7,7 +7,7 @@ bar() {  # done total
 }
 echo "kicad-splitplane benchmark   $(date +%T)"
 if pgrep -f "^[^ ]*python[^ ]* [^ ]*regress[.]py" >/dev/null; then echo "  safety check (400 boards against 0.6.0): running, no counter"; fi
-for name in planted walled random real; do
+for name in planted walled streets random real; do
   f=$name.log
   if [ ! -f "$f" ]; then printf '  %-8s waiting\n' "$name"; continue; fi
   if grep -aq "instances (\|boards, " "$f"; then printf '  %-8s %s  done\n' "$name" "$(bar 1 1 | cut -d' ' -f1)"; continue; fi

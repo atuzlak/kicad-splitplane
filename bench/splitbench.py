@@ -4,7 +4,7 @@
 It does not change the algorithm; it only generates boards, runs
 kicad_splitplane.compute() on them with the default settings and counts.
 
-Four families of synthetic boards (all one rectangular outline, vias of k
+Five families of synthetic boards (all one rectangular outline, vias of k
 supply nets, optionally vias of other nets as obstacles):
 
   planted    A valid split is built FIRST (a partition of a coarse grid into k
@@ -19,6 +19,22 @@ supply nets, optionally vias of other nets as obstacles):
              two nets' cells there is a row of GND vias no copper can pass.
              The gaps left in these walls are shortcuts through another net's
              territory: taking one can cut that net off.
+  streets    The boards of the NP-hardness proof (proof/): a grid of streets
+             between square keepout areas, each street with room for one net
+             and not for two, vias at some of the crossings. The crossings
+             are first given to the nets so that each net's crossings are
+             connected along the streets, and the vias go on their own net's
+             crossings, so a split exists (verified with check() as above).
+             Finding it means choosing which net gets which free crossing,
+             the part of the problem that is NP-hard. Run with keepouts=True.
+               nx, ny   crossings per row and column
+               style    blob | maze: as above, for the shape of a net's set
+                        of crossings. mixed (two nets): the vias are placed
+                        FIRST, each with a random net, and only boards are
+                        kept for which a search through all ways of sharing
+                        out the free crossings finds a split. These are the
+                        boards where the choice matters.
+               density  share of crossings that hold a via
   uniform    Vias uniformly at random, random nets. Solvability unknown.
   clustered  Each net has one or two centres its vias gather around (as around
              regulators / ICs), plus a few strays. Solvability unknown.
@@ -50,14 +66,19 @@ VIA = 0.6                                # via diameter, mm
 # ----------------------------------------------------------------------------
 # Boards
 # ----------------------------------------------------------------------------
-def board_text(w, h, vias):
-    """vias: [(x, y, net)]"""
+def board_text(w, h, vias, keepouts=()):
+    """vias: [(x, y, net)]; keepouts: [(x0, y0, x1, y1)], no copper pour on LAYER there"""
     parts = ['(kicad_pcb (version 20240108) (generator "splitbench")\n',
              '(layers (0 "F.Cu" signal) (1 "In1.Cu" power) (2 "In2.Cu" power) '
              '(31 "B.Cu" signal) (44 "Edge.Cuts" user))\n',
              f'(gr_rect (start 0 0) (end {w} {h}) (layer "Edge.Cuts"))\n']
     parts += [f'(via (at {x:.3f} {y:.3f}) (size {VIA}) (drill 0.3) (layers "F.Cu" "B.Cu") (net "{n}"))\n'
               for x, y, n in vias]
+    parts += [f'(zone (net 0) (net_name "") (layer "{LAYER}") (name "block") (hatch edge 0.5)\n'
+              '\t(keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed)'
+              ' (footprints allowed))\n'
+              f'\t(polygon (pts (xy {x0:.3f} {y0:.3f}) (xy {x1:.3f} {y0:.3f}) (xy {x1:.3f} {y1:.3f})'
+              f' (xy {x0:.3f} {y1:.3f}))))\n' for x0, y0, x1, y1 in keepouts]
     parts.append(")\n")
     return "".join(parts)
 
@@ -202,6 +223,108 @@ def gen_planted(rng, k, pitch, style, density, walls=0.0, obs_density=0.25, nx=1
     return {"text": text, "nets": nets, "planted": planted}
 
 
+STREET, BLOCK = 2.8, 1.0                 # mm, see gen_streets
+
+
+def _two_connected_sets(cells, a, b):
+    """Two disjoint sets of grid cells, each connected along grid edges, the
+    first containing `a` and the second `b`; None if there are none. Exact:
+    goes through every set of free cells that could join `a` (so only for
+    small grids), smallest first."""
+    index = {c: i for i, c in enumerate(cells)}
+    nb = [sum(1 << index[q] for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if q in index)
+          for x, y in cells]
+
+    def reach(start, allowed):
+        seen = todo = start
+        while todo:
+            i = todo.bit_length() - 1
+            todo &= ~(1 << i)
+            new = nb[i] & allowed & ~seen
+            seen |= new
+            todo |= new
+        return seen
+
+    am, bm = (sum(1 << index[c] for c in s) for s in (a, b))
+    free = [i for i in range(len(cells)) if not (am | bm) >> i & 1]
+    if len(free) > 20:
+        raise ValueError("too many free cells for an exhaustive search")
+    first = am & -am
+    for size in range(len(free) + 1):
+        for extra in itertools.combinations(free, size):
+            mine = am | sum(1 << i for i in extra)
+            if reach(first, mine) != mine:
+                continue
+            rest = ~mine & ((1 << len(cells)) - 1)
+            theirs = reach(bm & -bm, rest)
+            if theirs & bm == bm:
+                return ([c for c in cells if mine >> index[c] & 1],
+                        [c for c in cells if theirs >> index[c] & 1])
+    return None
+
+
+def gen_streets(rng, k, nx, ny, style, density):
+    """A grid of nx * ny crossings joined by streets, with a square keepout
+    area in every mesh, and a known valid split. A street is STREET wide: the
+    edge clearance and half the gap come off on each side, which leaves 1.3 mm
+    of copper, enough for one net at the minimum width of 1 mm and not for
+    two with the gap between them. (In the proof the width is more than
+    1/sqrt(2) of the street's: 1 / 1.3 = 0.77.) Returns None if the planted
+    split does not pass the tool's own check."""
+    import kicad_splitplane as sp
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    pitch = STREET + BLOCK
+    w, h = (nx - 1) * pitch + STREET, (ny - 1) * pitch + STREET
+    cells = [(x, y) for x in range(nx) for y in range(ny)]
+    nets = [f"V{i + 1}" for i in range(k)]
+    if style == "mixed":
+        if k != 2:
+            raise ValueError("style mixed is for two nets")
+        for _ in range(300):
+            held = rng.sample(cells, max(4, round(density * len(cells))))
+            half = rng.randint(2, len(held) - 2)
+            comps = _two_connected_sets(cells, held[:half], held[half:])
+            if comps:
+                break
+        else:
+            return None
+        at = [(c, nets[0]) for c in held[:half]] + [(c, nets[1]) for c in held[half:]]
+    else:
+        smin = max(2, len(cells) // (4 * k))
+        for _ in range(300):
+            edges = _spanning_tree(rng, nx, ny, style)
+            cut = set(rng.sample(range(len(edges)), k - 1))
+            comps = _components(cells, [e for i, e in enumerate(edges) if i not in cut])
+            if len(comps) == k and min(map(len, comps)) >= smin:
+                break
+        else:
+            return None
+        at = [(c, net) for net, comp in zip(nets, comps)
+              for c in rng.sample(comp, min(len(comp), max(2, round(density * len(comp)))))]
+    vias = [((cx + 0.5) * pitch - BLOCK / 2, (cy + 0.5) * pitch - BLOCK / 2, net) for (cx, cy), net in at]
+    blocks = [(STREET + i * pitch, STREET + j * pitch, (i + 1) * pitch, (j + 1) * pitch)
+              for i in range(nx - 1) for j in range(ny - 1)]
+    text = board_text(w, h, vias, blocks)
+    usable = box(0, 0, w, h).difference(unary_union([box(*b) for b in blocks])).buffer(-EDGE)
+    planted = {}
+    for net, comp in zip(nets, comps):
+        own = set(comp)
+        parts = [box(cx * pitch, cy * pitch, cx * pitch + STREET, cy * pitch + STREET) for cx, cy in comp]
+        parts += [box(cx * pitch, cy * pitch, cx * pitch + pitch + STREET, cy * pitch + STREET)
+                  for cx, cy in comp if (cx + 1, cy) in own]
+        parts += [box(cx * pitch, cy * pitch, cx * pitch + STREET, cy * pitch + pitch + STREET)
+                  for cx, cy in comp if (cx, cy + 1) in own]
+        planted[net] = unary_union(parts).intersection(usable).buffer(-GAP / 2, join_style=2)
+    board = sp.parse_sexpr(text)
+    seeds = sp.collect_seeds(board, LAYER, set(nets))
+    holes = sp.collect_holes(board, LAYER)
+    if not sp.check(planted, seeds, MIN_NECK, [], holes, GAP):
+        return None
+    return {"text": text, "nets": nets, "planted": planted, "kw": {"keepouts": True}}
+
+
 # ----------------------------------------------------------------------------
 # One instance
 # ----------------------------------------------------------------------------
@@ -221,10 +344,14 @@ def solve(inst, **kw):
     import kicad_splitplane as sp
     t = time.time()
     try:
-        r = sp.compute(inst["text"], LAYER, inst["nets"], **kw)
+        r = sp.compute(inst["text"], LAYER, inst["nets"], **{**inst.get("kw", {}), **kw})
         out = {"ok": bool(r.ok), "kinds": classify(r.log), "t": round(time.time() - t, 2)}
-        if any("width first" in line for line in r.log):  # the second attempt was the better one
+        if any("width first" in line for line in r.log):  # a later attempt was the better one
             out["width_first"] = True
+        if any("another order" in line for line in r.log):
+            out["other_order"] = True
+        if r.impossible:                                 # nets that no split can join at the minimum width
+            out["impossible"] = len(r.impossible)
         return out
     except Exception as e:                               # a crash is a failure too
         return {"ok": False, "kinds": ["crash:" + type(e).__name__], "t": round(time.time() - t, 2)}
@@ -279,9 +406,9 @@ def solve_any_order(inst, limit=24):
 
 def make(family, params, seed):
     rng = random.Random(seed)
-    if family in ("planted", "walled"):
+    if family in ("planted", "walled", "streets"):
         for _ in range(20):
-            inst = gen_planted(rng, **params)
+            inst = (gen_streets if family == "streets" else gen_planted)(rng, **params)
             if inst:
                 return inst
         return None
@@ -297,7 +424,8 @@ def run_one(job):
 
 
 PARAMS = {"planted": ("k", "pitch", "style", "density"),
-          "walled": ("k", "pitch", "style", "density", "walls"), "uniform": ("k", "m", "n_obs"),
+          "walled": ("k", "pitch", "style", "density", "walls"),
+          "streets": ("k", "nx", "ny", "style", "density"), "uniform": ("k", "m", "n_obs"),
           "clustered": ("k", "m", "n_obs")}
 
 
@@ -335,6 +463,13 @@ def jobs(n):
                                                              (0.2, 0.5), (0.5, 0.8)):
         p = {"k": k, "pitch": pitch, "style": style, "density": density, "walls": walls}
         out += [("walled", p, s) for s in range(n)]
+    for k, (nx, ny), style, density in itertools.product((2, 3, 4, 6), ((5, 4), (7, 5), (9, 7)), ("blob", "maze"),
+                                                         (0.15, 0.4)):
+        p = {"k": k, "nx": nx, "ny": ny, "style": style, "density": density}
+        out += [("streets", p, s) for s in range(n)]
+    for (nx, ny), density in itertools.product(((5, 4), (6, 4)), (0.3, 0.5)):
+        p = {"k": 2, "nx": nx, "ny": ny, "style": "mixed", "density": density}
+        out += [("streets", p, s) for s in range(n)]
     for family, k, m, n_obs in itertools.product(("uniform", "clustered"), (2, 3, 4, 5, 6), (3, 6, 10),
                                                  (0, 30)):
         p = {"k": k, "m": m, "n_obs": n_obs}
@@ -399,6 +534,11 @@ def report(path):
         table(wl, ["walls", "style"], "WALLED by share of walled borders and shape")
         table(wl, ["pitch", "density"], "WALLED by corridor width and via density")
         table(wl, ["k", "walls", "style"], "WALLED by nets, walls and shape")
+    st = [r for r in rows if r["family"] == "streets"]
+    if st:
+        table(st, ["k"], "STREETS (a solution exists) by number of nets")
+        table(st, ["nx", "density"], "STREETS by size and share of crossings with a via")
+        table(st, ["k", "style", "density"], "STREETS by nets, shape and share of crossings with a via")
     for fam in ("clustered", "uniform"):
         rs = [r for r in rows if r["family"] == fam]
         if rs:
@@ -414,7 +554,7 @@ def main():
     r.add_argument("--n", type=int, default=30, help="instances per configuration")
     r.add_argument("--out", default="bench/results.jsonl")
     r.add_argument("--jobs", type=int, default=os.cpu_count())
-    r.add_argument("--only", choices=["planted", "walled", "uniform", "clustered"], nargs="+")
+    r.add_argument("--only", choices=["planted", "walled", "streets", "uniform", "clustered"], nargs="+")
     rr = sub.add_parser("rerun")
     rr.add_argument("path")
     rr.add_argument("out")
