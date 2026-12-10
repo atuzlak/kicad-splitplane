@@ -71,7 +71,7 @@ For development, link the folder into KiCad's plugin directory instead of instal
 | `--res` | 0.5 mm | Routing grid. If a via gets trapped, try 0.3–0.6 |
 | `--include-smd` | off | Treat SMD pads as vias: preview **before** you place the power vias |
 | `--no-smooth` | off | Keep the raw grid outlines instead of smooth 0°/45°/90° edges |
-| `--no-retry` | off | If the split has warnings, do not try again (by default the zones are grown a second time, width first, and the paths routed again with a wider berth; each attempt is kept only if it checks out better) |
+| `--no-retry` | off | If the split has warnings, do not try again (by default the zones are grown a second time, width first, the paths routed again with a wider berth, and up to three other routing orders of the nets tried; each attempt is kept only if it checks out better) |
 | `--plain` | off | Skip connecting the vias (faster, may create islands) |
 | `--keep-old` | off | Keep existing zones of these nets on the layer (default: replaced) |
 | `--rules` | off | Take the gap and the edge clearance from the board's design rules in `<board>.kicad_pro`: the largest clearance of the chosen nets' net classes (and the board minimum), and the copper-to-edge clearance. `--gap`/`--edge` then act as minimums. Custom rules (`.kicad_dru`) are not read; the log says so |
@@ -123,12 +123,14 @@ Each release is published to the [MCP Registry](https://registry.modelcontextpro
 2. **Spines.** For each net, join all its vias with a tree of 45° paths on a grid (Prim's algorithm with Dijkstra). Paths keep clear of other nets' vias and pads and of spines routed before, never squeeze through gaps too narrow for copper (e.g. between header pins), avoid passages narrower than `--min-neck` and prefer the middle of free space. All routing orders of the nets are tried; the one with the fewest trapped vias and the shortest spines wins.
 3. **Split.** Every pad and via keeps a ring of its own net around it. Every other grid cell goes to the nearest spine, measured around obstacles rather than through them, i.e. a Voronoi diagram of the spines instead of the vias. A region grown from one connected spine is connected. The borders are then simplified together (so neighbours keep a shared border) and bent into 0°/45°/90° segments, keeping the exact grid border only around pads where the smooth one would cut a pad ring. The regions are clipped to the outline, shrunk by half the gap and written as KiCad zones.
 4. **Check.** The tool estimates what KiCad will actually fill (zone minus clearance around other nets' copper) and warns about zones running over another supply's pad, pads/vias cut off from their zone, copper split by rows of pads, and necks narrower than `--min-neck`.
-5. **Try again, only if there are warnings.** The zones are grown a second time, *width first*: every net first keeps a corridor around its spines that is wide enough for `--min-neck`, and only the rest is shared halfway. If warnings remain, the spines are routed again, strongly preferring passages that are wide enough for a full zone (measured against other nets' pads, earlier spines, the board edge and other copper), and the zones grown width first again. An attempt is kept only if it leaves fewer vias cut off or fewer warnings than what there was; a split without warnings is never touched. The idea of keeping the skeleton and giving space to the net that needs it is from Liang et al., IEEE TCAD 2026. `--no-retry` switches this off.
+5. **Try again, only if there are warnings.** The zones are grown a second time, *width first*: every net first keeps a corridor around its spines that is wide enough for `--min-neck`, and only the rest is shared halfway. If warnings remain, the spines are routed again, strongly preferring passages that are wide enough for a full zone (measured against other nets' pads, earlier spines, the board edge and other copper), and the zones grown width first again. An attempt is kept only if it leaves fewer vias cut off or fewer warnings than what there was; a split without warnings is never touched. If warnings still remain, up to three other routing orders of the nets are tried in the same way: the order is first chosen by the spines alone, but which order gives the best zones only shows once the zones exist. The idea of keeping the skeleton and giving space to the net that needs it is from Liang et al., IEEE TCAD 2026. `--no-retry` switches all of this off.
+6. **Is it the board? Only if warnings remain.** For every net with a warning the tool tests whether that net could be joined at `--min-neck` at all if it had the whole layer to itself: the board without the edge clearance, minus the clearance around every pad and via of another net (half of `--gap`). If it could not, no split can do it, and the log says so, with the width that does fit and where it gets too narrow. The test errs on the side of "possible", so what it reports is certain for the gap in use; with a smaller gap more may fit. If every net passes, the log says that a split without these warnings may exist.
 
-If the tool finds no way to reach a via, it reports it and suggests where to move it. It cannot tell whether a split exists that it did not find (see [Open problem](#open-problem)).
+If the tool finds no way to reach a via, it reports it and suggests where to move it. In general it cannot tell whether a split exists that it did not find: that question is NP-hard (see [Open problem](#open-problem)). Step 6 answers it in the one case that is easy, a net that does not fit even on its own.
 
 ```
 ! 5V: via at (87.59, 56.06) is trapped by other nets -> move it to ~(92.60, 65.46) (10.6 mm fanout)
++5V: no split can join the via/pad at (20.00, 10.00) to the rest of +5V with copper 1 mm wide: past other nets' pads and vias (with 0.25 mm of clearance), keepouts and the board edge only 0.43 mm fits, narrowest near (19.29, 8.29). Move it, accept a neck there, or use a smaller gap if the design rules allow.
 ```
 
 ## Library use
@@ -173,9 +175,9 @@ The tool is a heuristic: when it fails, it cannot say whether the board has no s
 
 - [docs/split-plane-problem.md](docs/split-plane-problem.md): the formal statement, what is known, open questions, and how well the tool does.
 - [proof/](proof/): the NP-hardness proof, as a [ten-page note](proof/split-two-nets.pdf) and a Lean 4 proof of its main equivalence ([doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271)). Not peer-reviewed.
-- [bench/](bench/): the benchmark behind those numbers. `bench/splitbench.py` generates boards with a known valid split and random boards, `bench/realboards.py` runs the tool on open-source boards from GitHub.
+- [bench/](bench/): the benchmark behind those numbers. `bench/splitbench.py` generates boards with a known valid split (among them the street boards of the hardness proof) and random boards, `bench/realboards.py` runs the tool on open-source boards from GitHub.
 
-In short: 99% of the test boards with a known split are solved when there is about three times the minimum width of room, 94% when there is twice (0.6.0: 98% and 73%).
+In short: 99.8% of the test boards with a known split are solved when there is about three times the minimum width of room, 94% when there is twice (0.6.0: 98% and 73%), and 97% of the street boards.
 
 ## Tests
 

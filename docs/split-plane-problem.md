@@ -164,7 +164,8 @@ is in section 5.
    constant factor, or is a factor above $\sqrt2$ hard as well?
 2. **Certificates.** When there is no split, is there a short proof? For a
    given topology one overfull cut is enough (3d). What replaces it when the
-   topology is free?
+   topology is free? (Since 0.9.0 the tool reports the simplest case, a net
+   that does not fit even with the layer to itself: section 6.8.)
 3. **Algorithms.** An exact algorithm that is practical for the sizes that
    occur on boards (2 to 8 nets, up to a few hundred terminals), or an
    approximation that always finds a split of width at least $w^*/\alpha$
@@ -182,7 +183,8 @@ is in section 5.
 Sections 6.1 to 6.6 are the analysis of version 0.6.0 with its default
 settings (gap 0.5 mm, minimum width 1.0 mm, 0.5 mm grid); the real boards
 also on version 0.7.0, which has the two fixes described in 6.5. Section 6.7
-is what version 0.8.0 does about the failures found, and how far that gets.
+is what version 0.8.0 does about the failures found, and how far that gets;
+section 6.8 is what version 0.9.0 adds after the hardness result of 3(e).
 "Solved" means the tool's own check passes with no warning: one connected zone
 per net that reaches all of its vias, no zone over a foreign pad, no neck
 under the minimum width.
@@ -211,6 +213,7 @@ requirement. Width is checked at the end, not guaranteed by construction.
 | Walled | Planted, plus rows of foreign vias along 50% or 80% of the borders between nets. The openings are shortcuts through another net's territory. | Yes, proven for each board |
 | Clustered | The vias of each net gather around one or two spots, with a few strays. | Unknown |
 | Uniform | Vias of all nets mixed uniformly at random. | Unknown |
+| Streets (since 0.9.0) | The boards of the hardness proof: a grid of streets between square keepouts, each street with room for one zone. See 6.8. | Yes, proven for each board |
 | Real | 150 open-source KiCad boards with inner layers from GitHub, one per repository. Supply nets with at least two vias, split on an inner layer. | Unknown; on 38 boards the designer had split that layer by hand |
 
 ### 6.3 Results
@@ -405,25 +408,159 @@ second routing only uses the order of the first, to limit the time.
 exists. The attempts are more heuristics, chosen by what the benchmark
 showed; none of them is a decision procedure.
 
-### 6.8 Reproduce
+### 6.8 Version 0.9.0: other orders, a net that cannot fit, street boards
+
+Three additions that came out of the hardness result (3e). As before, a split
+without warnings is not touched.
+
+**1. Other routing orders.** The order in which the nets are routed is chosen
+by the paths alone: fewest unreachable vias, then shortest trees. Which order
+gives the best zones only shows once the zones exist; in 6.4, choosing the
+order by the final check was the setting that solved the most failed random
+boards. So if warnings remain after the two attempts of 6.7, up to three other orders are
+tried, the most promising first and only those whose paths differ. Each is
+grown width first and, if that is not enough, routed with the wider berth and
+grown again. An order is kept only if it is better by the measure of 6.7.
+
+| Family | Boards | 0.8.0 | 0.9.0 |
+|---|---|---|---|
+| Planted, cells of 3 mm and 5 mm | 1800 | 99.3% | 99.8% |
+| Planted, cells of 2 mm and 2.5 mm | 1800 | 93.7% | 94.1% |
+| Walled | 1600 | 96.6% | 96.8% |
+| Clustered (unknown whether a split exists) | 1500 | 62.0% | 67.7% |
+| Uniform (unknown whether a split exists) | 1500 | 37.3% | 40.3% |
+
+The gain on the boards with a known split is small. Of the 181 that 0.8.0
+did not solve, 20 are solved now (17 planted, 3 walled), 19 of them with five
+or six nets, where there are the most orders to choose from. 161 remain; 107
+of the 110 planted ones have cells of 2 mm and a neck, as before.
+
+On the random boards it does more: of the 1511 that 0.8.0 did not solve, 131
+are solved now, and on 641 another order gave a better split. Most of the
+gain is with five or six nets (clustered with five nets: 47% instead of 35%).
+
+**2. Street boards.** The boards of the hardness proof (3e) as a test family:
+crossings on a grid, joined by streets 2.8 mm wide, with a square keepout
+area of 1 mm in every mesh and vias at some of the crossings. The edge
+clearance and half the gap come off on each side of a street, which leaves
+1.3 mm of copper: room for one zone of the minimum width, not for two. (The
+proof needs the width to be more than $1/\sqrt2$ of the street's; here it is
+$1/1.3 = 0.77$.) Which net gets which street is the whole question. A valid
+split is planted: a spanning tree of the grid is cut into one connected part
+per net, and each net gets vias at 15% or 40% of its crossings. For two nets
+there are also *mixed* boards, where the vias are placed first, at random,
+and a board is kept if an exhaustive search finds two disjoint connected sets
+of crossings through them. Grids of 5 x 4, 7 x 5 and 9 x 7 crossings, 30
+boards per configuration, run with `--keepouts`.
+
+| Nets | Boards | Solved |
+|---|---|---|
+| 2 | 480 | 100% |
+| 3 | 360 | 99.2% |
+| 4 | 360 | 96.1% |
+| 6 | 360 | 91.4% |
+| All | 1560 | 96.9% |
+
+All 120 mixed boards are among the solved ones. The 48 failures have a neck
+(38 boards) or a zone in pieces (11); other orders solved 2 boards. That the
+boards with two nets are all solved does not contradict 3(e): hardness is a
+statement about the worst case, and boards drawn at random as here are far
+from it. What makes the tool fail on them is, as on the planted boards, the
+number of nets.
+
+![A street board with six nets. Left: a valid split. Middle: the usual split, where one zone has two necks. Right: the split of version 0.9.0, from another routing order.](img/streets-example.png)
+
+*A street board with six nets. Left: the planted split. Middle: the paths in
+the order that looks best by the paths alone; the red zone has two necks
+(circles). Right: another order of the nets, found by version 0.9.0.*
+
+**3. Is it the board?** For every net that still has a warning, the tool
+tests whether that net could be joined at the minimum width if it had the
+layer to itself: the board without the edge clearance and the keepouts, minus
+half the gap around every pad, via and hole of another net. If it could not,
+no split can do it, and the log says so, with the widest copper that reaches
+all of the net's vias and the place where it gets too narrow:
+
+```
++5V: no split can join the via/pad at (20.00, 10.00) to the rest of +5V with copper 1 mm wide: past other nets' pads and vias (with 0.25 mm of clearance), keepouts and the board edge only 0.43 mm fits, narrowest near (19.29, 8.29).
+```
+
+This is the one case in which "no" has a short proof (question 2 of section
+5): one net and one cut. The test errs on the side of "possible". The room is
+taken too large rather than too small: no gap to other zones, a rounded pad
+with its true outline where the split uses the bounding box, no edge
+clearance on an outline with arcs (those are read only approximately). The
+width is measured as the tool's check measures it, and the decision is made
+0.02 mm below the minimum width. Tracks and other zones on the layer are not
+looked at. The result holds for the gap in use; with a smaller gap more may
+fit.
+
+On the 7560 generated boards that have a split by construction (3600 planted,
+2400 walled, 1560 street boards), tested for every net, it makes no claim. On
+the 1380 random boards that still have a warning it makes none either:
+whatever stands in the way there, it is not one net alone.
+
+On the 122 real boards, 100 still have a warning. On 22 of them the test
+shows for at least one net (33 nets in all) that no split can join it at 1 mm
+with the default gap: 7 nets have a via that copper cannot reach at all,
+typically inside a field of pads, and for the other 26 the widest passage is
+between 0.07 mm and 0.8 mm. On 14 of the 22 boards the designer had split the
+layer by hand. So part of the warnings on real boards (6.5) is neither the
+tool's doing nor the board's: the default gap and minimum width are stricter
+than what the designer used. Run on every net instead of only the ones with a
+warning, the test finds the same 33 nets: it never contradicts a zone that the
+tool's check accepts.
+
+The test says nothing when every net fits alone and they do not fit together.
+That is the hard case of 3(e). The log then says so: "each net alone can be
+joined at 1 mm, so a split without these warnings may exist; the tool did not
+find one and cannot tell".
+
+**What stays the same, and what it costs.** Versions 0.8.0 and 0.9.0 were run
+side by side on 600 boards drawn from all five generated families. The 513
+boards that 0.8.0 solves come out identical, zones and messages, in the same
+time. Of the other 87, 51 keep their zones and gain one line in the log; 36
+get another split, always from another order, and 10 of those now pass. These
+87 boards take twice as long (2362 s instead of 1201 s in total).
+
+On the 122 real boards, both versions run on the same files, four at a time
+on a laptop: 22 boards pass with no warning (0.8.0: 19), 96.2% of the supply
+vias are joined to their net's main zone (95.6%), every via on 83 boards
+(80). No board has fewer vias joined than with 0.8.0, 8 have more; another
+order was the better one on 19 boards. The boards without warnings take the
+same time. The others take 2.2 times as long (median; nine in ten less than
+3.8 times): a typical board 22 s instead of 10 s, nine in ten within 125 s
+instead of 57 s, the slowest 328 s instead of 136 s. The test of step 3 is a
+small part of that: 2 s on a typical real board, 29 s on the largest.
+`--no-retry` still gives the first attempt only, and with it neither the
+other orders nor the longer wait.
+
+
+### 6.9 Reproduce
 
 ```
 pip install "shapely>=2.1" numpy scipy matplotlib
 python bench/splitbench.py run --n 30 --only planted --out planted.jsonl
 python bench/splitbench.py run --n 20 --only walled --out walled.jsonl
 python bench/splitbench.py run --n 50 --only uniform clustered --out random.jsonl
+python bench/splitbench.py run --n 30 --only streets --out streets.jsonl
 python bench/splitbench.py retry planted.jsonl       # failures again, stronger settings
 python bench/splitbench.py rerun old.jsonl new.jsonl # the boards not solved in old.jsonl, with the current code
 python bench/show.py example.png planted 19 --k 3 --pitch 2 --style maze --density 0.2
+python bench/show.py example.png streets 8 --k 6 --nx 9 --ny 7 --style blob --density 0.4
 python bench/realboards.py fetch DIR && python bench/realboards.py run DIR --out real.jsonl
 python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the same boards as an earlier run
 ```
 
 All generated boards come from fixed seeds, so the runs repeat exactly. The
 outcomes of the runs reported here are in `bench/results/`: `0.6.0/` (all
-families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5) and,
-directly in the folder, version 0.8.0. The real boards are whatever GitHub
-returned on the day of the first run; the later runs use the same list.
+families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5),
+`0.8.0/` and, directly in the folder, version 0.9.0. The real boards are
+whatever GitHub returned on the day of the first run; the later runs use the
+same list. For
+version 0.9.0 the files were downloaded again on 10 December 2026 (one board
+had changed since), and 0.8.0 was run again on these files so that the two
+versions are compared like for like: `0.8.0/real-again.jsonl`.
 
 ## 7. References
 

@@ -56,7 +56,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 
 # =============================================================================
@@ -155,6 +155,7 @@ class Hole:
     y: float
     shape: object
     net: str | None
+    core: object = None        # copper that is there for certain, if `shape` is only a bounding box
 
     @property
     def r(self) -> float:
@@ -177,6 +178,33 @@ def _pad_shape(pad, x, y):
     at = child(pad, "at")
     # Pad angles are absolute in KiCad 6+; y points down, so negate.
     return translate(rotate(s, -float(at[3]) if len(at) > 3 else 0.0, origin=(0, 0)), x, y)
+
+
+def _pad_core(pad, x, y):
+    """Copper (or drill hole) that is there for certain, for a pad whose
+    _pad_shape is larger than its copper; None if the shape is exact. The
+    true outline of a rounded rectangle, the drill hole of anything else
+    (custom, trapezoid, chamfered, or copper offset from the hole). Only the
+    proof of impossibility uses it: there the obstacles must not be drawn
+    larger than they are."""
+    kind = pad[3] if len(pad) > 3 else "circle"
+    drill = child(pad, "drill") or []
+    offset = any(isinstance(d, list) and d and d[0] == "offset" for d in drill)
+    if kind in ("circle", "oval", "rect") and not offset:
+        return None
+    if kind == "roundrect" and not offset and child(pad, "chamfer") is None:
+        size, ratio, at = child(pad, "size"), child(pad, "roundrect_rratio"), child(pad, "at")
+        w, h = float(size[1]), float(size[2] if len(size) > 2 else size[1])
+        r = min(float(ratio[1]) if ratio else 0.5, 0.5) * min(w, h)
+        s = box(-w / 2 + r, -h / 2 + r, w / 2 - r, h / 2 - r).buffer(r) if r > 0 else box(-w / 2, -h / 2, w / 2, h / 2)
+        return translate(rotate(s, -float(at[3]) if len(at) > 3 else 0.0, origin=(0, 0)), x, y)
+    across = []
+    for d in drill[1:]:
+        try:
+            across.append(float(d))
+        except (TypeError, ValueError):
+            pass
+    return Point(x, y).buffer(max(min(across, default=0.0), 0.1) / 2)
 
 
 def collect_holes(board, layer) -> list[Hole]:
@@ -203,7 +231,7 @@ def collect_holes(board, layer) -> list[Hole]:
                 continue
             x, y = _pad_abs(fp_at, child(pad, "at"))
             net = net_name(child(pad, "net"), table) if pad[2] == "thru_hole" else None
-            holes.append(Hole(x, y, _pad_shape(pad, x, y), net))
+            holes.append(Hole(x, y, _pad_shape(pad, x, y), net, _pad_core(pad, x, y)))
     return holes
 
 
@@ -478,8 +506,13 @@ def voronoi_partition(seeds, outline, gap, edge, log):
 # where less than min_copper of copper would fit (e.g. between header pins) and
 # avoid passages narrower than min_neck.
 # All routing orders of the nets are tried; the best (fewest trapped vias,
-# then shortest spines) wins. A trapped via is topologically enclosed by other
-# nets and has to be moved; a target position is suggested.
+# then shortest spines) wins. If the finished split has warnings, a few of the
+# other orders are tried as well and judged by their zones (see MORE_ORDERS).
+# A trapped via is topologically enclosed by other nets and has to be moved; a
+# target position is suggested.
+MORE_ORDERS = 3      # other routing orders tried when a split still has warnings after the usual attempts
+
+
 def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                         max_orders=24, progress=None, holes=(), min_neck=1.0,
                         min_copper=0.25, ring=0.5, pretty=True, trace=None, retry=True):
@@ -627,21 +660,25 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         import random
         random.Random(0).shuffle(orders)
         orders = orders[:max_orders]
-    def route(wide=False):
-        """The order of the nets with the fewest trapped vias, then the cheapest paths."""
+    def route(wide=False, seen=None):
+        """The order of the nets with the fewest trapped vias, then the cheapest paths.
+        seen (a list) collects every order that was routed, as (key, order, result)."""
         best = None
         for i, order in enumerate(orders):
             if progress:
                 progress(i, len(orders))
             r = attempt(order, wide=wide)
             key = (len(r[1]), r[2])
+            if seen is not None:
+                seen.append((key, order, r))
             if best is None or key < best[0]:
                 best = (key, order, r)
             if key[0] == 0 and len(nets) > 4:
                 break
         return best[1], best[2][0], best[2][1]
 
-    order, spines, failed = route()
+    routed = []
+    order, spines, failed = route(seen=routed)
     log.append(f"routing order: {' -> '.join(order)}")
     if trace:
         rec = {}
@@ -775,6 +812,49 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                         else "zones grown width first")
             if best_so_far == (0, 0, 0):
                 break
+        # Still not clean: other routing orders of the nets. route() chose its
+        # order by the paths alone (fewest trapped vias, then the shortest
+        # paths), but which order gives the best zones only shows once the
+        # zones exist: another order passes the nets through the contested
+        # places the other way round. Up to MORE_ORDERS orders whose paths
+        # differ from what was tried, the best-looking first, each with the
+        # zones grown width first; kept only if better, like the attempts above.
+        if start is not None and best_so_far != (0, 0, 0) and len(orders) > 1 and len(seeds) * H * W <= 20e6:
+            def same(sp):
+                return b"".join(np.packbits(sp[n]).tobytes() for n in nets)
+            known = {same(spines)}
+            later = [(o, r) for _, o, r in sorted(routed, key=lambda t: t[0]) if o != order]
+            later += [(o, None) for o in orders if o != order and all(o != q for q, _ in later)]
+            tried = 0
+            for o, r in later:
+                if tried == MORE_ORDERS or best_so_far == (0, 0, 0):
+                    break
+                try:
+                    sp2, failed2 = (r or attempt(o))[:2]
+                    if same(sp2) in known:
+                        continue
+                    known.add(same(sp2))
+                    tried += 1
+                    for wide in (False, True):
+                        if wide:
+                            sp2, failed2 = attempt(o, wide=True)[:2]
+                            if same(sp2) in known:
+                                continue
+                            known.add(same(sp2))
+                        again, lines = grow(True, sp2, failed2), []
+                        check(again, seeds, min_neck, lines, holes, gap)
+                        score = worst(again, lines)
+                        if trace:
+                            trace("retry", {"wide": wide, "order": o, "spines": sp2, "regions": again,
+                                            "warnings": lines})
+                        if score < best_so_far:
+                            regions, failed, best_so_far = again, failed2, score
+                            note = (f"paths routed in another order of the nets ({' -> '.join(o)})"
+                                    + (" with a wider berth" if wide else "") + ", zones grown width first")
+                        if best_so_far == (0, 0, 0):
+                            break
+                except Exception:                        # what there is stands
+                    continue
         if note:
             log.append(f"{note} ({sum(start[1:])} warning(s) with the usual halfway borders)")
 
@@ -1078,6 +1158,161 @@ def check_currents(regions, seeds, currents, log, holes=(), gap=0.5, thermal_gap
     return out
 
 
+# =============================================================================
+# 4c. What no split can do
+# =============================================================================
+# Whether a split exists is NP-hard to decide (proof/), so in general the tool
+# cannot tell whether a failure is its own or the board's. One case is easy,
+# and common: a net that cannot be joined at the minimum width even with the
+# whole layer to itself, because other nets' pads and vias, keepout areas or
+# the board edge leave too little room on the way to one of its vias. Then no
+# split can do it either, and the tool says so. Only a message: the zones do
+# not change.
+_THIN = 0.001                 # mm by which a clearance outline may be cut short when thinned out
+
+
+def _room(net, outline, holes, gap, edge, keepouts=()):
+    """Where copper of `net` can be at all: the board without the edge
+    clearance and the keepout areas, minus the clearance around every pad,
+    via and hole of another net. Generous on purpose (no gap to other zones,
+    no clearance to keepouts; a zone the tool draws is smaller), so that what
+    does not fit here fits in no split. A pad that the tool otherwise treats
+    as its bounding box counts with the copper that is there for certain
+    (Hole.core). The clearance outlines are thinned out to a few corners
+    each, which keeps them inside the true ones (they are convex) and the
+    test fast on boards with a thousand vias."""
+    room = outline.buffer(-edge) if edge else outline
+    if keepouts:
+        room = room.difference(unary_union(list(keepouts)))
+    foreign = [(h.shape if h.core is None else h.core).buffer(gap / 2).simplify(_THIN)
+               for h in holes if h.net != net]
+    if foreign:
+        room = room.difference(unary_union(foreign))
+    return _polygons(room)
+
+
+def _joined_alone(room, pads, w, stub=1.0, exact=False):
+    """(pads not joined, centre areas) for the piece of `room` at least w wide
+    that joins the most of the pads [(point, reach)]. The piece is given by
+    where the centre of a disc of diameter w can be: one or more areas, None
+    if nothing is that wide. As in _joined_at_width a pad may sit on thinner
+    copper if the wide piece begins within `stub` mm of it; here that thinner
+    copper also has to exist. w = 0 asks whether copper of any width connects
+    the pads.
+    exact=False measures width as check() does (what is left after opening
+    by a disc of diameter w, in one piece): centre areas less than w apart
+    count as one piece. exact=True is stricter: a disc of diameter w has to
+    get through, so every centre area is a piece of its own."""
+    from shapely import STRtree
+    points = [p for p, _ in pads]
+    whole = _parts(room)
+    if not whole:
+        return points, None
+    wtree = STRtree(whole)
+    near_piece = [set() for _ in pads]                   # parts of the room within reach of each pad
+    for j, i in zip(*wtree.query(points, predicate="dwithin", distance=[r for _, r in pads])):
+        near_piece[j].add(i)
+    if w <= 0:
+        hits = defaultdict(int)
+        for part in near_piece:
+            for i in part:
+                hits[i] += 1
+        if not hits:
+            return points, None
+        best = max(sorted(hits), key=hits.get)
+        return [p for p, part in zip(points, near_piece) if best not in part], [whole[best]]
+    centres = [e for e in _parts(room.buffer(-w / 2, quad_segs=8)) if e.area > 0]
+    if not centres:
+        return points, None
+    ctree = STRtree(centres)
+    group = list(range(len(centres)))
+    if not exact:
+        def root(i):
+            while group[i] != i:
+                group[i] = group[group[i]]
+                i = group[i]
+            return i
+        for i, k in zip(*ctree.query(centres, predicate="dwithin", distance=w)):
+            group[root(i)] = root(k)
+        group = [root(i) for i in range(len(centres))]
+    inner = [e.representative_point() for e in centres]
+    piece_of = {}
+    for i, k in zip(*wtree.query(inner, predicate="within")):
+        piece_of[i] = k
+    hits = defaultdict(set)
+    for j, i in zip(*ctree.query(points, predicate="dwithin", distance=[r + stub + w / 2 + 0.01 for _, r in pads])):
+        if piece_of.get(i) in near_piece[j]:
+            hits[group[i]].add(j)
+    if not hits:
+        return points, None
+    best = max(sorted(hits), key=lambda g: len(hits[g]))
+    return ([p for j, p in enumerate(points) if j not in hits[best]],
+            [e for e, g in zip(centres, group) if g == best])
+
+
+def prove_impossible(nets, seeds, outline, holes, gap=0.5, edge=0.5, min_neck=1.0, keepouts=(),
+                     thermal_gap=0.5, tol=0.02):
+    """For each of `nets` that cannot be joined at min_neck even with all
+    other zones gone: {net, widest_mm, vias, near}. vias are the ones cut off
+    at min_neck, widest_mm is the widest copper that still reaches all of the
+    net's pads and vias (0: some via cannot be reached by copper at all), and
+    near is where it gets too narrow for more (None if unknown).
+
+    A proof within the tool's model of the board: the outline, the edge
+    clearance, and gap/2 of clearance around other nets' pads, vias and holes.
+    It errs on the side of "possible": the room for the net is taken too
+    large rather than too small, width is measured as leniently as check()
+    does, the last millimetre to a via may be thinner (as in the current
+    check), and the width is tested `tol` below min_neck, so a board at the
+    limit is left undecided. Tracks and other zones on the layer are not
+    looked at. widest_mm is the width of the passage itself: the widest disc
+    that gets through to every pad."""
+    out = []
+    for net in nets:
+        pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
+        if len(pads) < 2:
+            continue
+        room = _room(net, outline, holes, gap, edge, keepouts)
+        off = _joined_alone(room, pads, min_neck - tol)[0]
+        if not off:
+            continue
+        near, lo = None, 0.0
+        if not _joined_alone(room, pads, 0)[0]:
+            hi = min_neck - tol
+            for _ in range(7):                            # all pads join at lo, not at hi
+                mid = (lo + hi) / 2
+                lo, hi = (lo, mid) if _joined_alone(room, pads, mid, 0.0, True)[0] else (mid, hi)
+            cut, centre = _joined_alone(room, pads, hi, 0.0, True)
+            if centre and cut:
+                # the piece that just came off: the narrow spot is where it was attached
+                rest = [e for e in _parts(room.buffer(-hi / 2, quad_segs=8)) if e.area > 0 and not e.equals(centre[0])]
+                other = min(rest, key=lambda e: e.distance(cut[0]), default=None)
+                if other is not None and other.distance(centre[0]) < 2 * min_neck:
+                    a, b = nearest_points(centre[0], other)
+                    near = (round((a.x + b.x) / 2, 2), round((a.y + b.y) / 2, 2))
+        out.append({"net": net, "widest_mm": round(lo, 2),
+                    "vias": [(round(p.x, 2), round(p.y, 2)) for p in off], "near": near})
+    return out
+
+
+def _impossible_lines(found, min_neck, gap):
+    lines = []
+    for f in found:
+        (x, y), more = f["vias"][0], len(f["vias"]) - 1
+        which = f"the via/pad at ({x:.2f}, {y:.2f})" + (f" (and {more} more)" if more else "")
+        if f["widest_mm"] <= 0:
+            lines.append(f"{f['net']}: no split can connect {which} on this layer: with {gap / 2:g} mm of clearance "
+                         "to other nets' pads and vias, no copper gets to it. Move it, or use a smaller gap "
+                         "if the design rules allow.")
+        else:
+            where = f", narrowest near ({f['near'][0]:.2f}, {f['near'][1]:.2f})" if f["near"] else ""
+            lines.append(f"{f['net']}: no split can join {which} to the rest of {f['net']} with copper "
+                         f"{min_neck:g} mm wide: past other nets' pads and vias (with {gap / 2:g} mm of clearance), "
+                         f"keepouts and the board edge only {f['widest_mm']:.2f} mm fits{where}. "
+                         "Move it, accept a neck there, or use a smaller gap if the design rules allow.")
+    return lines
+
+
 def strip_old_zones(text, layer, nets):
     """Remove existing zones of `nets` on `layer` (returns new text, count)."""
     out, i, removed = [], 0, 0
@@ -1146,6 +1381,7 @@ class Result:
     params: dict = field(default_factory=dict)  # gap, edge, ... as used
     keepouts: list | None = None                 # None: keepouts not used
     currents: dict | None = None                 # None: no currents given (see check_currents)
+    impossible: list = field(default_factory=list)   # what no split can do (see prove_impossible)
 
 
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
@@ -1196,8 +1432,23 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
     else:
         regions = connected_partition(seeds, area, gap, edge, log, res=res, progress=progress,
                                       holes=holes, min_neck=min_neck, pretty=smooth, retry=retry)
-    ok = check(regions, seeds, min_neck, log, holes, gap) and not any(
-        l.startswith("!") and "keepout" in l for l in log)
+    clean = check(regions, seeds, min_neck, log, holes, gap)
+    ok = clean and not any(l.startswith("!") and "keepout" in l for l in log)
+    impossible = []
+    if not clean and min_neck:
+        # Is it the board? For the nets with a warning: can the net be joined
+        # at all at this width, with the whole layer to itself?
+        warned = [n for n in nets if any(l.startswith(f"! {n}:") for l in log)]
+        try:
+            arcs = any((child(g, "layer") or [None, None])[1] == "Edge.Cuts" for g in children(board, "gr_arc"))
+            impossible = prove_impossible(warned, seeds, outline, holes, gap, 0.0 if arcs else edge,
+                                          min_neck, areas or ())
+        except Exception:                                # a proof that fails is no proof; the split stands
+            impossible = []
+        log += _impossible_lines(impossible, min_neck, gap)
+        if warned and not impossible:
+            log.append(f"each net alone can be joined at {min_neck:g} mm, so a split without these warnings "
+                       "may exist; the tool did not find one and cannot tell")
     params = {"gap": gap, "edge": edge, "min_neck": min_neck, "res": res,
               "include_smd": include_smd, "plain": plain, "smooth": smooth}
     checked = None
@@ -1207,7 +1458,7 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
                                  temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"))
         ok = ok and all(c["ok"] for c in checked.values())
         params.update(copper_um=um, temp_rise=temp_rise)
-    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked)
+    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked, impossible)
 
 
 def process(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
@@ -1241,6 +1492,7 @@ def summary(result: Result) -> dict:
         # only when asked for, so the default output stays as before
         **({"keepouts": len(result.keepouts)} if result.keepouts is not None else {}),
         **({"currents": result.currents} if result.currents is not None else {}),
+        **({"impossible": result.impossible} if result.impossible else {}),
     }
 
 

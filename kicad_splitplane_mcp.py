@@ -82,6 +82,16 @@ Warnings and what to do:
   connectors, otherwise move vias to give it room.
 - "pad/via ... is not connected to its zone" / "zone runs over a ... pad/via":
   move the named via, or reduce gap.
+- "no split can join the via/pad at (x, y) ... with copper W mm wide: ... only
+  X mm fits, narrowest near (x, y)" or "no split can connect ...": not a
+  shortcoming of this split. That net cannot be joined at min_neck even with
+  the whole layer to itself, so running again with other res or retry options
+  does not help. Move the named via towards open space, accept the neck (X mm
+  is what fits), or, only if the design rules allow it, use a smaller gap: the
+  result holds for the gap given (gap/2 of clearance around other nets' pads).
+  Also returned as impossible: [{net, widest_mm, vias, near}].
+- "each net alone can be joined at W mm, so a split without these warnings may
+  exist": nothing proves the board impossible. Try res=0.3, or move vias.
 - No vias/THT pads for a net: the board is not fanned out yet. Run again with
   include_smd=True for a PREVIEW only (SMD pads stand in for vias), place vias,
   then run without include_smd for the real split.
