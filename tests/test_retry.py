@@ -1,6 +1,7 @@
 """More attempts when the split has warnings: the zones grown again width
-first, then the paths routed again with a wider berth. Each is kept only if it
-checks out better. A split without warnings is never touched."""
+first, then the paths routed again with a wider berth, then other routing
+orders of the nets. Each is kept only if it checks out better. A split without
+warnings is never touched."""
 import json, os, subprocess, sys
 HERE = os.path.dirname(__file__)
 ROOT = os.path.join(HERE, "..")
@@ -61,6 +62,20 @@ def test_routing_again_picks_its_own_order():
     assert not sp.compute(board["text"], LAYER, board["nets"], retry=False).ok
     on = sp.compute(board["text"], LAYER, board["nets"])
     assert on.ok, on.log
+
+
+def test_another_order_of_the_nets_is_tried_last(monkeypatch):
+    # Six nets on a grid of streets between square blocks; a street has room
+    # for one zone, not two. The order the paths are routed in decides which
+    # net gets which street. The order that looks best by the paths alone
+    # leaves a neck, another one does not.
+    board = splitbench.make("streets", {"k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4}, 8)
+    on = sp.compute(board["text"], LAYER, board["nets"], **board["kw"])
+    assert on.ok, on.log
+    assert sum("routed in another order of the nets" in line for line in on.log) == 1
+    assert sp.check(board["planted"], on.seeds, 1.0, [], on.holes, 0.5)     # the planted split is valid too
+    monkeypatch.setattr(sp, "MORE_ORDERS", 0)
+    assert not sp.compute(board["text"], LAYER, board["nets"], **board["kw"]).ok
 
 
 def test_the_better_split_wins_not_the_second():
