@@ -66,6 +66,42 @@ def test_check_reports_zone_over_foreign_pad():
     assert any("runs over a B pad" in line for line in log), log
 
 
+def test_kept_clearance_shape_is_only_used_for_the_same_holes():
+    """What a zone keeps clear of is worked out once and kept (_foreign). It
+    must never be used for other holes: another board with the same net names,
+    one hole moved, another clearance."""
+    from dataclasses import replace
+    from shapely.ops import unary_union
+    holes = sp.collect_holes(sp.parse_sexpr(sb.board_text()), LAYER)
+    fresh = lambda hs, net, c: unary_union([h.shape.buffer(c + h.more) for h in hs if h.net != net])
+    first = sp._foreign(holes, "5V", 0.25)
+    assert first.equals(fresh(holes, "5V", 0.25))
+    assert sp._foreign(holes, "5V", 0.25) is first                     # the same holes: kept
+    assert sp._foreign(list(holes), "5V", 0.25) is first               # another list of the same holes too
+    other = sp.collect_holes(sp.parse_sexpr(CLOSE), LAYER)             # another board, same names
+    assert sp._foreign(other, "5V", 0.25).equals(fresh(other, "5V", 0.25))
+    assert not sp._foreign(other, "5V", 0.25).equals(first)
+    i = next(i for i, h in enumerate(holes) if h.net and h.net.startswith("SIG"))
+    wider = holes[:i] + [replace(holes[i], more=0.3)] + holes[i + 1:]  # one pad with a larger clearance
+    assert sp._foreign(wider, "5V", 0.25).equals(fresh(wider, "5V", 0.25))
+    assert sp._foreign(wider, "5V", 0.25).area > first.area
+    assert sp._foreign(holes, "5V", 0.1).equals(fresh(holes, "5V", 0.1))
+    assert sp._foreign(holes[:-1], "5V", 0.25).equals(fresh(holes[:-1], "5V", 0.25))
+    for k in range(40):                                                # the store stays small
+        sp._foreign(holes, f"N{k}", 0.25)
+    assert len(sp._FOREIGN) <= 16
+
+
+def test_same_result_whatever_was_computed_before():
+    """Two boards one after the other give what each gives alone."""
+    alone = sp.compute(CLOSE, LAYER, sb.NETS)
+    sp._FOREIGN.clear()
+    sp.compute(sb.board_text(), LAYER, sb.NETS)
+    again = sp.compute(CLOSE, LAYER, sb.NETS)
+    assert {n: r.wkb_hex for n, r in alone.regions.items()} == {n: r.wkb_hex for n, r in again.regions.items()}
+    assert alone.log == again.log
+
+
 def test_write_project_copies_settings_and_sets_net_colours(tmp_path):
     import json
     (tmp_path / "b.kicad_pro").write_text(json.dumps({"meta": {"filename": "b.kicad_pro"},

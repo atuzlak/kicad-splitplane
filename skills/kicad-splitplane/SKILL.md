@@ -43,9 +43,11 @@ Both give the same result: `ok`, per-net `zones` (`parts`, `area_mm2`,
    split.
 4. **Split.** Call `split_plane(board_path, nets, layer)` (defaults: gap 0.5,
    edge 0.5, min_neck 1.0, res 0.5 mm). If the board has a project file
-   (`<board>.kicad_pro`), add `use_rules=True` so gap and edge follow its
-   design rules. If it has keepout areas (antenna, mounting holes), add
-   `keepouts=True`. For a summary the user can read or print, add
+   (`<board>.kicad_pro`), the tool reads it by itself for the clearance to
+   other nets' pads and vias. `use_rules=True` also takes gap and edge from
+   the design rules; that brings the zones as close together as the rules
+   allow, so use it when warnings remain and the user agrees. If the board
+   has keepout areas (antenna, mounting holes), add `keepouts=True`. For a summary the user can read or print, add
    `report=True`. If the user tells you how much current a net carries, add
    `currents={"+5V": 3}`: the tool then also checks that the zone is wide
    enough for it (never guess a current). It writes
@@ -74,7 +76,11 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 | `NET: I A needs W mm (...), but between its vias the zone narrows to about X mm` | With `currents`: the zone is thinner than IPC-2221 asks for that current. | Move vias to give the zone room, or accept it if the current is a short peak. The estimate is on the safe side for a plane. Check the copper thickness (`copper_um`): inner layers are often 17.5 µm. |
 | `zones grown width first (...)` or `paths routed again with a wider berth, zones grown width first (...)` | Not a warning: the first split had warnings, the tool tried again by itself and this split is the better one. | Nothing. The warnings that are still listed are the ones that remain. |
 | `paths routed in another order of the nets (...), zones grown width first (...)` | Not a warning: the split still had warnings after the attempts above, another routing order of the nets gave a better one. | Nothing. |
-| `NET: no split can join the via/pad at (x, y) to the rest of NET with copper W mm wide: ... only X mm fits, narrowest near (x, y)` or `NET: no split can connect the via/pad at (x, y) on this layer` | Not a warning but a proof: that net cannot be joined at `min_neck` even with the whole layer to itself, so no other split, grid or retry option can fix the warnings about that via. It holds for the `gap` in use (half of it is kept clear around other nets' pads and vias). Also in the result as `impossible` (`net`, `widest_mm`, `vias`, `near`). | Do not retry with other options. Move the named via towards open space (away from the spot named after "narrowest near"), put the net on another layer, or tell the user that X mm is what fits and let them accept the neck. A smaller `gap` leaves more room, but only the user can say whether the design rules allow it. |
+| `paths settled among the nets, zones grown width first (...)` | Not a warning: the last attempt, in which no net is routed first, gave a better split. | Nothing. |
+| `copper that hangs on a neck and holds no via of its net is left out: NET A mm2` | Not a warning: a pocket of copper behind a neck held no via, so it was cut out of the zone and that neck is gone. The area stays empty (visible in the preview). Also in the result as `left_out_mm2`. | Nothing. Mention the empty patch to the user if it is large. |
+| `clearance to other nets' pads and vias as in the design rules: X mm instead of Y mm (...)` | Not a warning: the split had warnings with the usual clearance (half the gap), the board's design rules allow less, and with that the same zones check out better. The zones are written with X mm. Also in the result as `clearance`. | Nothing. |
+| `design rules: the nets' clearance is X mm, more than the Y mm the zones would ask for ...` or `design rules: N pad(s)/via(s) of net classes that ask for more clearance ...` | Not a warning: KiCad fills with the larger clearance, so the tool plans and checks with it. | Nothing. |
+| `NET: no split can join the via/pad at (x, y) to the rest of NET with copper W mm wide: ... only X mm fits, narrowest near (x, y)` or `NET: no split can connect the via/pad at (x, y) on this layer` | Not a warning but a proof: that net cannot be joined at `min_neck` even with the whole layer to itself, so no other split, grid or retry option can fix the warnings about that via. It holds for the clearance named in the message. Also in the result as `impossible` (`net`, `widest_mm`, `vias`, `near`). | Do not retry with other options. Move the named via towards open space (away from the spot named after "narrowest near"), put the net on another layer, or tell the user that X mm is what fits and let them accept the neck. If the message ends with "the design rules allow Z mm", less clearance is allowed: `use_rules=True` uses it. If it says "use a smaller gap if the design rules allow", there is no project file and only the user can say. |
 | `each net alone can be joined at W mm, so a split without these warnings may exist; the tool did not find one and cannot tell` | Nothing proves the board impossible: the warnings may be the tool's. | Try `res=0.3`, or move vias of the warned nets apart. |
 | `via/pad at (x, y) lies in a keepout area` | With `keepouts=True`: a via of the net sits where copper pours are forbidden. | Move the via out of the keepout, or check the keepout's layers in KiCad. |
 
@@ -101,6 +107,7 @@ Errors (no result, `ok: false` with `error`):
 | `keep_old` | false | Keep existing zones of these nets on the layer (default: replaced) |
 | `out_path` | `<board>_splitplane.kicad_pcb` | Output board; must differ from the input |
 | `use_rules` | false | Gap and edge from the design rules in `<board>.kicad_pro` (net class clearances, minimum clearance, copper-to-edge); given gap/edge are minimums. Custom `.kicad_dru` rules are not read (the log notes it) |
+| `ignore_rules` | false | Do not read the project file at all. By default it is read for the clearance to other nets' pads and vias: never less than KiCad keeps, and the rules' own clearance instead of half the gap where that removes warnings |
 | `keepouts` | false | Leave the layer's keepout areas (no copper pour) free; zones go around them |
 | `report` | false | Also write `<out>_report.html` (preview, zones, warnings, settings) |
 | `currents` | none | `{net: amperes}`: also check that these zones are wide enough for their current (IPC-2221). Adds log lines and `currents` to the result; the zones do not change |

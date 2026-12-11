@@ -86,12 +86,21 @@ Warnings and what to do:
   X mm fits, narrowest near (x, y)" or "no split can connect ...": not a
   shortcoming of this split. That net cannot be joined at min_neck even with
   the whole layer to itself, so running again with other res or retry options
-  does not help. Move the named via towards open space, accept the neck (X mm
-  is what fits), or, only if the design rules allow it, use a smaller gap: the
-  result holds for the gap given (gap/2 of clearance around other nets' pads).
+  does not help. Move the named via towards open space or accept the neck (X mm
+  is what fits). The result holds for the clearance named in the message; the
+  message also says whether the design rules allow less (then use_rules=True
+  or a smaller gap can help).
   Also returned as impossible: [{net, widest_mm, vias, near}].
 - "each net alone can be joined at W mm, so a split without these warnings may
   exist": nothing proves the board impossible. Try res=0.3, or move vias.
+- "clearance to other nets' pads and vias as in the design rules: X mm instead
+  of Y mm", "copper that hangs on a neck and holds no via of its net is left
+  out: NET A mm2", "paths settled among the nets", "zones grown width first",
+  "paths routed in another order of the nets": not warnings. The first split
+  had warnings, the tool tried again by itself and kept what was better. Where
+  copper was left out, the preview shows an empty patch in that zone (a pocket
+  behind a neck with no via in it); also returned as left_out_mm2. If the
+  clearance changed it is returned as clearance.
 - No vias/THT pads for a net: the board is not fanned out yet. Run again with
   include_smd=True for a PREVIEW only (SMD pads stand in for vias), place vias,
   then run without include_smd for the real split.
@@ -105,11 +114,17 @@ get trapped). plain=True skips connecting the vias (faster, may give islands).
 keep_old=True keeps existing zones of these nets on the layer (default: they
 are replaced).
 
+Design rules: if the board has a project file (<board>.kicad_pro) it is read
+by default, for the clearance to other nets' pads and vias only. The zones
+never ask for less than KiCad will keep (the net classes' clearance), and if
+the split has warnings and the rules allow less than gap/2, the clearance of
+the rules is used where that is better. ignore_rules=True switches this off.
+
 Optional (all off by default):
-- use_rules=True takes gap and edge from the board's design rules
-  (<board>.kicad_pro: net class clearances, minimum clearance, copper-to-edge
-  clearance); gap/edge, if given, are then minimums. Recommended whenever the
-  board has a project file.
+- use_rules=True also takes gap and edge from the design rules (net class
+  clearances, minimum clearance, copper-to-edge clearance); gap/edge, if
+  given, are then minimums. It changes every zone; use it when the split has
+  warnings and the user agrees to zones as close together as the rules allow.
 - keepouts=True leaves the layer's keepout areas (rule areas that forbid copper
   pours) free, so zones route around them. Recommended if the board has
   keepouts (antennas, mounting holes); otherwise KiCad cuts the zones there
@@ -152,7 +167,7 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
                 keep_old: bool = False, out_path: Optional[str] = None, use_rules: bool = False,
                 keepouts: bool = False, report: bool = False,
                 currents: Optional[Dict[str, float]] = None, copper_um: Optional[float] = None,
-                temp_rise: float = 10.0) -> dict:
+                temp_rise: float = 10.0, ignore_rules: bool = False) -> dict:
     path = _board(board_path)
     out = (os.path.abspath(os.path.expanduser(out_path)) if out_path
            else re.sub(r"\.kicad_pcb$", "", path) + "_splitplane.kicad_pcb")
@@ -164,13 +179,15 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
         raise ToolError(f"Output folder does not exist: {os.path.dirname(out)}")
     text = open(path, encoding="utf-8").read()
     notes = []
+    rules = None if ignore_rules else sp.read_rules(path, nets)
     if use_rules:
-        gap, edge, notes = sp.apply_rules(sp.design_rules(path, nets), gap, edge)
+        gap, edge, notes = sp.apply_rules(rules, gap, edge)
     gap = 0.5 if gap is None else gap
     edge = 0.5 if edge is None else edge
     try:
         r = sp.process(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, keep_old,
-                       keepouts=keepouts, currents=currents, copper_um=copper_um, temp_rise=temp_rise)
+                       keepouts=keepouts, currents=currents, copper_um=copper_um, temp_rise=temp_rise,
+                       rules=rules)
     except ValueError as e:
         raise ToolError(str(e)) from e
     r.log[:0] = notes
