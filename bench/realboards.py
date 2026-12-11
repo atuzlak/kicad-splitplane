@@ -47,6 +47,13 @@ def gh(*args):
     return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
 
 
+def fetch_project(full, branch, path, dest):
+    """The project file next to a board (its design rules), if the repository has one."""
+    url = f"https://raw.githubusercontent.com/{full}/{quote(branch)}/{quote(re.sub(r'[.]kicad_pcb$', '.kicad_pro', path))}"
+    subprocess.run(["curl", "-sSfL", "--max-time", "60", "-o", re.sub(r"[.]kicad_pcb$", ".kicad_pro", dest), "--", url],
+                   stderr=subprocess.DEVNULL)
+
+
 def fetch_listed(a):
     """Download the boards a results file lists (repository and path), so a
     later run uses the same boards as an earlier one."""
@@ -58,6 +65,8 @@ def fetch_listed(a):
         url = f"https://raw.githubusercontent.com/{full}/HEAD/{quote(path)}"
         r = subprocess.run(["curl", "-sSfL", "--max-time", "120", "-o", os.path.join(a.dir, name), "--", url])
         index[full] = None if r.returncode else {"file": name, "path": path, "branch": "HEAD", "stars": row.get("stars", 0)}
+        if not r.returncode:
+            fetch_project(full, "HEAD", path, os.path.join(a.dir, name))
     json.dump(index, open(os.path.join(a.dir, "index.json"), "w"), indent=1)
     print(f"{sum(1 for v in index.values() if v)} of {len(index)} boards in {a.dir}")
 
@@ -94,6 +103,7 @@ def fetch(a):
             head = open(dest, errors="replace").read(20000)
             if "In1.Cu" in head or "In2.Cu" in head:
                 index[full] = {"file": name, "path": t["path"], "branch": branch, "stars": stars}
+                fetch_project(full, branch, t["path"], dest)
                 break
             os.remove(dest)
         json.dump(index, open(index_path, "w"), indent=1)
@@ -146,7 +156,7 @@ def _alarm(*_):
 
 
 def run_one(job):
-    full, meta, folder, limit, retry = job
+    full, meta, folder, limit, retry, use_rules = job
     import kicad_splitplane as sp
     from splitbench import classify
     out = {"repo": full, "path": meta["path"], "stars": meta["stars"]}
@@ -193,9 +203,19 @@ def run_one(job):
                     "seeds": len(seeds),
                     "necks": sum(len(sp._parts(c.buffer(-0.5).buffer(0.5))) > len(sp._parts(c))
                                  for c in cu.values() if not c.is_empty)}
-        r = sp.compute(text, layer, nets, retry=retry)
+        # The design rules, as the command line reads them by default (the project file next to the board).
+        rules = sp.read_rules(os.path.join(folder, meta["file"]), nets) if use_rules else None
+        if rules and rules.get("gap"):
+            out["rule"] = rules["gap"]
+        r = sp.compute(text, layer, nets, retry=retry, rules=rules)
         b = r.outline.bounds
-        gap = r.params["gap"]
+        clear = r.params["clear"]
+        for key, words in (("rule_clearance", "as in the design rules"), ("settled", "settled among the nets"),
+                           ("left_out", "left out")):
+            if any(words in line for line in r.log):
+                out[key] = True
+        if abs(clear - r.params["gap"] / 2) > 1e-9:
+            out["clear"] = clear
         if any("width first" in line for line in r.log):  # a later attempt was the better one
             out["width_first"] = True
         if any("another order" in line for line in r.log):
@@ -204,7 +224,7 @@ def run_one(job):
             out["impossible"] = len(r.impossible)
         out.update(ok=bool(r.ok), kinds=classify(r.log), seeds=len(r.seeds), holes=len(r.holes),
                    size=[round(b[2] - b[0], 1), round(b[3] - b[1], 1)],
-                   joined=sum(joined(sp, sp.simulate_fill(r.regions[n], n, r.holes, gap / 2, seeds=r.seeds),
+                   joined=sum(joined(sp, sp.simulate_fill(r.regions[n], n, r.holes, clear, seeds=r.seeds),
                                      r.seeds, n, r.holes) for n in r.regions))
     except Timeout:
         out.update(ok=False, kinds=["timeout"])
@@ -221,7 +241,7 @@ def run_one(job):
 def run(a):
     from multiprocessing import Pool
     index = json.load(open(os.path.join(a.dir, "index.json")))
-    todo = [(full, meta, a.dir, a.limit, not a.no_retry) for full, meta in index.items() if meta]
+    todo = [(full, meta, a.dir, a.limit, not a.no_retry, not a.no_rules) for full, meta in index.items() if meta]
     with Pool(a.jobs) as pool, open(a.out, "w") as f:
         for i, res in enumerate(pool.imap_unordered(run_one, todo), 1):
             f.write(json.dumps(res) + "\n")
@@ -284,6 +304,7 @@ def main():
     r.add_argument("--jobs", type=int, default=os.cpu_count())
     r.add_argument("--limit", type=int, default=600, help="seconds per board")
     r.add_argument("--no-retry", action="store_true", help="only the first attempt (to compare results and runtime)")
+    r.add_argument("--no-rules", action="store_true", help="do not read the boards' design rules (project files)")
     t = sub.add_parser("table")
     t.add_argument("path")
     a = ap.parse_args()

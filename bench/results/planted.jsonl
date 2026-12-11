@@ -3471,130 +3471,130 @@
 {"family": "planted", "seed": 24, "vias": 48, "ok": true, "kinds": [], "t": 4.38, "k": 4, "pitch": 2.5, "style": "maze", "density": 0.5}
 {"family": "planted", "seed": 20, "vias": 87, "ok": true, "kinds": [], "t": 3.21, "k": 3, "pitch": 2.5, "style": "maze", "density": 0.9}
 {"family": "planted", "seed": 12, "vias": 47, "ok": true, "kinds": [], "t": 2.26, "k": 6, "pitch": 2.5, "style": "maze", "density": 0.5}
-{"family": "planted", "seed": 3, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.42}
-{"family": "planted", "seed": 16, "vias": 86, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.44}
-{"family": "planted", "seed": 18, "vias": 46, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.26}
-{"family": "planted", "seed": 18, "vias": 86, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.67}
-{"family": "planted", "seed": 26, "vias": 19, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.89}
-{"family": "planted", "seed": 6, "vias": 60, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": true, "kinds": [], "t": 9.31, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 27, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.4}
-{"family": "planted", "seed": 16, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.65}
-{"family": "planted", "seed": 25, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.41}
-{"family": "planted", "seed": 15, "vias": 21, "k": 6, "pitch": 2.5, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 4.67, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 22, "vias": 21, "k": 5, "pitch": 2.5, "style": "blob", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 3.63, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 15, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.19}
-{"family": "planted", "seed": 18, "vias": 39, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 4.01, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 26, "vias": 86, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 18.91}
-{"family": "planted", "seed": 23, "vias": 87, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.86}
-{"family": "planted", "seed": 11, "vias": 87, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.41}
-{"family": "planted", "seed": 22, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.55, "width_first": true}
-{"family": "planted", "seed": 4, "vias": 21, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 3.5, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 22, "vias": 49, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.33}
-{"family": "planted", "seed": 16, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.67}
-{"family": "planted", "seed": 8, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.04}
-{"family": "planted", "seed": 24, "vias": 59, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": true, "kinds": [], "t": 10.89, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 10, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.95}
-{"family": "planted", "seed": 14, "vias": 88, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 26.56}
-{"family": "planted", "seed": 18, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.39}
-{"family": "planted", "seed": 11, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.45, "width_first": true}
-{"family": "planted", "seed": 11, "vias": 49, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.84}
-{"family": "planted", "seed": 19, "vias": 87, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.48}
-{"family": "planted", "seed": 10, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.17}
-{"family": "planted", "seed": 20, "vias": 48, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.18, "width_first": true}
-{"family": "planted", "seed": 3, "vias": 19, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.92}
-{"family": "planted", "seed": 22, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.45}
-{"family": "planted", "seed": 2, "vias": 48, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.71}
-{"family": "planted", "seed": 22, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.12}
-{"family": "planted", "seed": 26, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.18, "width_first": true}
-{"family": "planted", "seed": 20, "vias": 47, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.54}
-{"family": "planted", "seed": 19, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.25}
-{"family": "planted", "seed": 24, "vias": 47, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.59}
-{"family": "planted", "seed": 19, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.99, "width_first": true}
-{"family": "planted", "seed": 24, "vias": 47, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.73}
-{"family": "planted", "seed": 28, "vias": 21, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["islands", "neck"], "ok": false, "kinds": ["neck"], "t": 6.16, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 12, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.66}
-{"family": "planted", "seed": 13, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 18.27}
-{"family": "planted", "seed": 29, "vias": 60, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.5, "was": ["islands", "neck"], "ok": true, "kinds": [], "t": 15.58, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 13, "vias": 48, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.02}
-{"family": "planted", "seed": 24, "vias": 39, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 14.8, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 26, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.58}
-{"family": "planted", "seed": 10, "vias": 49, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.06}
-{"family": "planted", "seed": 13, "vias": 86, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.01}
-{"family": "planted", "seed": 4, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 19.26, "width_first": true}
-{"family": "planted", "seed": 5, "vias": 86, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.03}
-{"family": "planted", "seed": 10, "vias": 60, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.5, "was": ["islands"], "ok": true, "kinds": [], "t": 14.96, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 0, "vias": 47, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.95}
-{"family": "planted", "seed": 21, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 24.21, "width_first": true}
-{"family": "planted", "seed": 28, "vias": 49, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.56}
-{"family": "planted", "seed": 13, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.0}
-{"family": "planted", "seed": 16, "vias": 48, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.24}
-{"family": "planted", "seed": 15, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.39}
-{"family": "planted", "seed": 2, "vias": 85, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.96}
-{"family": "planted", "seed": 26, "vias": 85, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.0}
-{"family": "planted", "seed": 22, "vias": 87, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.21}
-{"family": "planted", "seed": 14, "vias": 48, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.64}
-{"family": "planted", "seed": 14, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.49}
-{"family": "planted", "seed": 5, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.82}
-{"family": "planted", "seed": 13, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.33}
-{"family": "planted", "seed": 23, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.85, "width_first": true}
-{"family": "planted", "seed": 2, "vias": 85, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.41}
-{"family": "planted", "seed": 11, "vias": 20, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.88}
-{"family": "planted", "seed": 27, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.55}
-{"family": "planted", "seed": 25, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.14, "width_first": true}
-{"family": "planted", "seed": 7, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.07}
-{"family": "planted", "seed": 15, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.23}
-{"family": "planted", "seed": 18, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 1.29}
-{"family": "planted", "seed": 3, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.43}
-{"family": "planted", "seed": 6, "vias": 20, "k": 5, "pitch": 2.5, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 6.16, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 17, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.04}
-{"family": "planted", "seed": 0, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.04}
-{"family": "planted", "seed": 25, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.12}
-{"family": "planted", "seed": 13, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.95}
-{"family": "planted", "seed": 16, "vias": 47, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.56}
-{"family": "planted", "seed": 11, "vias": 22, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["islands", "neck"], "ok": true, "kinds": [], "t": 3.34, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 22, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.52}
-{"family": "planted", "seed": 21, "vias": 22, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.75, "width_first": true}
-{"family": "planted", "seed": 24, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.44}
-{"family": "planted", "seed": 5, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.73}
-{"family": "planted", "seed": 21, "vias": 39, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 8.4, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 1, "vias": 86, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.82}
-{"family": "planted", "seed": 7, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.3}
-{"family": "planted", "seed": 23, "vias": 48, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.6}
-{"family": "planted", "seed": 13, "vias": 21, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.11}
-{"family": "planted", "seed": 17, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.84}
-{"family": "planted", "seed": 23, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.41}
-{"family": "planted", "seed": 0, "vias": 86, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.35}
-{"family": "planted", "seed": 24, "vias": 60, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.5, "was": ["islands"], "ok": true, "kinds": [], "t": 16.57, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 22, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.74}
-{"family": "planted", "seed": 14, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 21.3}
-{"family": "planted", "seed": 2, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.92, "width_first": true}
-{"family": "planted", "seed": 25, "vias": 87, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 27.59}
-{"family": "planted", "seed": 2, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.91}
-{"family": "planted", "seed": 27, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.83}
-{"family": "planted", "seed": 10, "vias": 86, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.82, "width_first": true}
-{"family": "planted", "seed": 26, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.53}
-{"family": "planted", "seed": 15, "vias": 21, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["islands", "neck"], "ok": true, "kinds": [], "t": 4.91, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 11, "vias": 22, "k": 6, "pitch": 2.5, "style": "blob", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 6.49, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 11, "vias": 87, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.97, "width_first": true}
-{"family": "planted", "seed": 26, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 28.77, "width_first": true}
-{"family": "planted", "seed": 19, "vias": 18, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 0.82}
-{"family": "planted", "seed": 22, "vias": 21, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.25, "width_first": true}
-{"family": "planted", "seed": 4, "vias": 87, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.51}
-{"family": "planted", "seed": 12, "vias": 23, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.8, "width_first": true}
-{"family": "planted", "seed": 24, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.29}
-{"family": "planted", "seed": 0, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.52}
-{"family": "planted", "seed": 13, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.18}
-{"family": "planted", "seed": 21, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 23.99}
-{"family": "planted", "seed": 20, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.16}
-{"family": "planted", "seed": 18, "vias": 87, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": true, "kinds": [], "t": 9.95, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 17, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.23}
-{"family": "planted", "seed": 11, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.91}
-{"family": "planted", "seed": 0, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.06}
-{"family": "planted", "seed": 3, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.55}
-{"family": "planted", "seed": 12, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.5, "width_first": true}
-{"family": "planted", "seed": 27, "vias": 47, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.18}
-{"family": "planted", "seed": 22, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.96}
-{"family": "planted", "seed": 15, "vias": 85, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.32}
-{"family": "planted", "seed": 21, "vias": 40, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": true, "kinds": [], "t": 10.45, "width_first": true, "other_order": true}
-{"family": "planted", "seed": 28, "vias": 86, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.67}
-{"family": "planted", "seed": 23, "vias": 86, "k": 4, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 16.59}
+{"family": "planted", "seed": 6, "vias": 60, "ok": true, "kinds": [], "t": 9.31, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.5}
+{"family": "planted", "seed": 15, "vias": 21, "ok": true, "kinds": [], "t": 4.67, "k": 6, "pitch": 2.5, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 22, "vias": 21, "ok": true, "kinds": [], "t": 3.63, "k": 5, "pitch": 2.5, "style": "blob", "density": 0.2}
+{"family": "planted", "seed": 18, "vias": 39, "ok": true, "kinds": [], "t": 4.01, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 4, "vias": 21, "ok": true, "kinds": [], "t": 3.5, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 24, "vias": 59, "ok": true, "kinds": [], "t": 10.89, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.5}
+{"family": "planted", "seed": 29, "vias": 60, "ok": true, "kinds": [], "t": 15.58, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.5}
+{"family": "planted", "seed": 24, "vias": 39, "ok": true, "kinds": [], "t": 14.8, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 10, "vias": 60, "ok": true, "kinds": [], "t": 14.96, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.5}
+{"family": "planted", "seed": 6, "vias": 20, "ok": true, "kinds": [], "t": 6.16, "k": 5, "pitch": 2.5, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 11, "vias": 22, "ok": true, "kinds": [], "t": 3.34, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.2}
+{"family": "planted", "seed": 21, "vias": 39, "ok": true, "kinds": [], "t": 8.4, "k": 6, "pitch": 5.0, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 24, "vias": 60, "ok": true, "kinds": [], "t": 16.57, "k": 5, "pitch": 5.0, "style": "maze", "density": 0.5}
+{"family": "planted", "seed": 15, "vias": 21, "ok": true, "kinds": [], "t": 4.91, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2}
+{"family": "planted", "seed": 11, "vias": 22, "ok": true, "kinds": [], "t": 6.49, "k": 6, "pitch": 2.5, "style": "blob", "density": 0.2}
+{"family": "planted", "seed": 18, "vias": 87, "ok": true, "kinds": [], "t": 9.95, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9}
+{"family": "planted", "seed": 21, "vias": 40, "ok": true, "kinds": [], "t": 10.45, "k": 6, "pitch": 5.0, "style": "blob", "density": 0.2}
+{"family": "planted", "seed": 3, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.85}
+{"family": "planted", "seed": 18, "vias": 86, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.76}
+{"family": "planted", "seed": 26, "vias": 19, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 11.01}
+{"family": "planted", "seed": 16, "vias": 86, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.9}
+{"family": "planted", "seed": 18, "vias": 46, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.53}
+{"family": "planted", "seed": 16, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.32}
+{"family": "planted", "seed": 23, "vias": 87, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.96}
+{"family": "planted", "seed": 15, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 23.92}
+{"family": "planted", "seed": 27, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 40.17}
+{"family": "planted", "seed": 11, "vias": 87, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.53}
+{"family": "planted", "seed": 22, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.33, "width_first": true}
+{"family": "planted", "seed": 22, "vias": 49, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.79}
+{"family": "planted", "seed": 26, "vias": 86, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 34.92}
+{"family": "planted", "seed": 10, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.04}
+{"family": "planted", "seed": 25, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 41.17}
+{"family": "planted", "seed": 11, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.46, "width_first": true}
+{"family": "planted", "seed": 18, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.2}
+{"family": "planted", "seed": 11, "vias": 49, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.67}
+{"family": "planted", "seed": 8, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 24.34}
+{"family": "planted", "seed": 16, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 31.34}
+{"family": "planted", "seed": 3, "vias": 19, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.52}
+{"family": "planted", "seed": 10, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.71}
+{"family": "planted", "seed": 2, "vias": 48, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.43}
+{"family": "planted", "seed": 20, "vias": 48, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.62, "width_first": true}
+{"family": "planted", "seed": 22, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.87}
+{"family": "planted", "seed": 22, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.8}
+{"family": "planted", "seed": 20, "vias": 47, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.51}
+{"family": "planted", "seed": 19, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.43}
+{"family": "planted", "seed": 26, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.13, "width_first": true}
+{"family": "planted", "seed": 19, "vias": 87, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 40.99}
+{"family": "planted", "seed": 19, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.28, "width_first": true}
+{"family": "planted", "seed": 24, "vias": 47, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.24}
+{"family": "planted", "seed": 12, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.45}
+{"family": "planted", "seed": 24, "vias": 47, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 20.93}
+{"family": "planted", "seed": 26, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.81}
+{"family": "planted", "seed": 28, "vias": 21, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 19.23, "width_first": true, "other_order": true}
+{"family": "planted", "seed": 14, "vias": 88, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 68.99}
+{"family": "planted", "seed": 13, "vias": 48, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.51}
+{"family": "planted", "seed": 5, "vias": 86, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.97}
+{"family": "planted", "seed": 10, "vias": 49, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.41}
+{"family": "planted", "seed": 13, "vias": 86, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.6}
+{"family": "planted", "seed": 0, "vias": 47, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 8.18}
+{"family": "planted", "seed": 13, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 35.7}
+{"family": "planted", "seed": 16, "vias": 48, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.54}
+{"family": "planted", "seed": 4, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 30.66, "width_first": true}
+{"family": "planted", "seed": 28, "vias": 49, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 25.33}
+{"family": "planted", "seed": 13, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 29.02}
+{"family": "planted", "seed": 21, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 41.34, "width_first": true}
+{"family": "planted", "seed": 14, "vias": 48, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 12.09}
+{"family": "planted", "seed": 22, "vias": 87, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.06}
+{"family": "planted", "seed": 14, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.58}
+{"family": "planted", "seed": 15, "vias": 86, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 35.7}
+{"family": "planted", "seed": 26, "vias": 85, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 28.8}
+{"family": "planted", "seed": 2, "vias": 85, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 39.02}
+{"family": "planted", "seed": 11, "vias": 20, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.94}
+{"family": "planted", "seed": 13, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.74}
+{"family": "planted", "seed": 5, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 24.63}
+{"family": "planted", "seed": 23, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 22.75, "width_first": true}
+{"family": "planted", "seed": 18, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 4.4}
+{"family": "planted", "seed": 7, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.36}
+{"family": "planted", "seed": 2, "vias": 85, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 28.09}
+{"family": "planted", "seed": 25, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 20.19, "width_first": true}
+{"family": "planted", "seed": 27, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 25.55}
+{"family": "planted", "seed": 3, "vias": 48, "k": 2, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.89}
+{"family": "planted", "seed": 15, "vias": 47, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.18}
+{"family": "planted", "seed": 0, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.6}
+{"family": "planted", "seed": 25, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.09}
+{"family": "planted", "seed": 16, "vias": 47, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.93}
+{"family": "planted", "seed": 21, "vias": 22, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.98, "width_first": true}
+{"family": "planted", "seed": 17, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 34.08}
+{"family": "planted", "seed": 1, "vias": 86, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.94}
+{"family": "planted", "seed": 13, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 38.07}
+{"family": "planted", "seed": 22, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 34.05}
+{"family": "planted", "seed": 23, "vias": 48, "k": 2, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.41}
+{"family": "planted", "seed": 13, "vias": 21, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 7.27}
+{"family": "planted", "seed": 5, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 30.57}
+{"family": "planted", "seed": 24, "vias": 86, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 33.15}
+{"family": "planted", "seed": 7, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 25.93}
+{"family": "planted", "seed": 17, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 19.99}
+{"family": "planted", "seed": 0, "vias": 86, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 18.17}
+{"family": "planted", "seed": 22, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 20.2}
+{"family": "planted", "seed": 23, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 28.86}
+{"family": "planted", "seed": 2, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.21}
+{"family": "planted", "seed": 2, "vias": 47, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.75, "width_first": true}
+{"family": "planted", "seed": 14, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 30.99, "width_first": true, "settled": true}
+{"family": "planted", "seed": 27, "vias": 48, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 20.01}
+{"family": "planted", "seed": 26, "vias": 47, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.22}
+{"family": "planted", "seed": 19, "vias": 18, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 2.19}
+{"family": "planted", "seed": 25, "vias": 87, "k": 6, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 33.34}
+{"family": "planted", "seed": 10, "vias": 86, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 25.28, "width_first": true}
+{"family": "planted", "seed": 22, "vias": 21, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 6.34, "width_first": true}
+{"family": "planted", "seed": 11, "vias": 87, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 24.11, "width_first": true}
+{"family": "planted", "seed": 0, "vias": 48, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.38}
+{"family": "planted", "seed": 12, "vias": 23, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 13.97, "width_first": true}
+{"family": "planted", "seed": 13, "vias": 21, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.2, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 10.22}
+{"family": "planted", "seed": 4, "vias": 87, "k": 3, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 20.39}
+{"family": "planted", "seed": 26, "vias": 85, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 43.87, "width_first": true}
+{"family": "planted", "seed": 20, "vias": 48, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 22.02}
+{"family": "planted", "seed": 11, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 17.03}
+{"family": "planted", "seed": 17, "vias": 47, "k": 5, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 21.95}
+{"family": "planted", "seed": 24, "vias": 86, "k": 6, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 38.9}
+{"family": "planted", "seed": 27, "vias": 47, "k": 3, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.96}
+{"family": "planted", "seed": 3, "vias": 48, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 14.73}
+{"family": "planted", "seed": 21, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 38.3}
+{"family": "planted", "seed": 0, "vias": 86, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 26.83}
+{"family": "planted", "seed": 12, "vias": 48, "k": 6, "pitch": 2.0, "style": "maze", "density": 0.5, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 15.81, "width_first": true}
+{"family": "planted", "seed": 22, "vias": 86, "k": 4, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 21.05}
+{"family": "planted", "seed": 15, "vias": 85, "k": 5, "pitch": 2.0, "style": "maze", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 16.16}
+{"family": "planted", "seed": 28, "vias": 86, "k": 4, "pitch": 2.0, "style": "blob", "density": 0.9, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 19.25}
+{"family": "planted", "seed": 23, "vias": 86, "k": 4, "pitch": 3.0, "style": "maze", "density": 0.9, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 18.02}

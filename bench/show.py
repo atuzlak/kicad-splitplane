@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Draw one benchmark board: the planted split (if there is one) next to what
 kicad-splitplane computes, with the spots the check complains about. Where the
-second attempt (width first) was the better one, the first attempt is shown too.
+second attempt (width first) was the better one, the first attempt is shown too;
+where a dead end was left out, the split with it.
 
     python bench/show.py out.png planted 6 --pitch 2.5 --style maze --density 0.5 --k 3
     python bench/show.py out.png walled 3 --pitch 3 --style maze --density 0.2 --k 6 --walls 0.5
@@ -31,7 +32,7 @@ def necks(result, min_neck):
     min_neck / 2 removes between the pieces it leaves."""
     spots = []
     for net, r in result.regions.items():
-        copper = unary_union(sp.simulate_fill(r, net, result.holes, result.params["gap"] / 2,
+        copper = unary_union(sp.simulate_fill(r, net, result.holes, result.params["clear"],
                                               seeds=result.seeds))
         if copper.is_empty:
             continue
@@ -68,6 +69,13 @@ def main():
         panels = [("halfway borders: " + ("solved" if first.ok else "not solved"), first),
                   (("another order of the nets, width first: " if any("another order" in line for line in result.log)
                     else "width first: ") + ("solved" if result.ok else "not solved"), result)]
+    if any("left out" in line for line in result.log):          # also the split with its dead ends
+        keep = sp.DEAD_ENDS, sp.NEGOTIATE
+        sp.DEAD_ENDS, sp.NEGOTIATE = False, 0
+        whole = sp.compute(inst["text"], b.LAYER, inst["nets"], **kw)
+        sp.DEAD_ENDS, sp.NEGOTIATE = keep
+        panels = [("with the dead end: " + ("solved" if whole.ok else "not solved"), whole),
+                  ("dead end left out: " + ("solved" if result.ok else "not solved"), result)]
     if inst["planted"]:
         planted = sp.Result(None, inst["planted"], result.seeds, result.outline, b.LAYER, True, [],
                             result.holes, result.params, result.keepouts)

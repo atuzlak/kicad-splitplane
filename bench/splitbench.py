@@ -352,6 +352,10 @@ def solve(inst, **kw):
             out["other_order"] = True
         if r.impossible:                                 # nets that no split can join at the minimum width
             out["impossible"] = len(r.impossible)
+        if any("settled among the nets" in line for line in r.log):
+            out["settled"] = True
+        if r.left_out:                                   # copper behind a neck that holds no via, left out
+            out["left_out"] = True
         return out
     except Exception as e:                               # a crash is a failure too
         return {"ok": False, "kinds": ["crash:" + type(e).__name__], "t": round(time.time() - t, 2)}
