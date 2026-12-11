@@ -69,7 +69,7 @@ def make_zones(result: sp.Result, gap: float, nets_by_name=None) -> list[Zone]:
         z.outline = shape
         z.name = f"splitplane_{net}"
         z.priority = prio
-        z.clearance = from_mm(gap / 2)
+        z.clearance = from_mm(result.params.get("clear", gap / 2))
         z.connection.zone_connection = ZoneConnectionStyle.ZCS_FULL
         zones.append(z)
     return zones
@@ -283,9 +283,11 @@ def run_dialog(board):
             return
         lay, nets, num, smd, plain, smooth, rules, keepouts, amps = key
         gap, edge, notes = num["gap"], num["edge"], []
+        # The saved project file: save the board first after changing the rules.
+        # The clearance to other nets' pads always follows it (see sp.compute);
+        # gap and edge only with the checkbox.
+        found = sp.read_rules(path, nets) if path else None
         if rules:
-            # The saved project file: save the board first after changing the rules.
-            found = sp.design_rules(path, nets) if path else None
             gap, edge, notes = sp.apply_rules(found)
             for k, v in (("gap", gap), ("edge", edge)):
                 params[k].SetValue(f"{v:g}")
@@ -300,7 +302,7 @@ def run_dialog(board):
             try:
                 r = sp.compute(board_text, lay, nets, gap, edge, num["min_neck"],
                                num["res"], smd, plain, progress=progress, smooth=smooth,
-                               keepouts=keepouts, currents=amps)
+                               keepouts=keepouts, currents=amps, rules=found)
             except Exception as e:  # shown in the dialog
                 wx.CallAfter(done, None, e)
             else:

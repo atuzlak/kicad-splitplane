@@ -184,7 +184,8 @@ Sections 6.1 to 6.6 are the analysis of version 0.6.0 with its default
 settings (gap 0.5 mm, minimum width 1.0 mm, 0.5 mm grid); the real boards
 also on version 0.7.0, which has the two fixes described in 6.5. Section 6.7
 is what version 0.8.0 does about the failures found, and how far that gets;
-section 6.8 is what version 0.9.0 adds after the hardness result of 3(e).
+section 6.8 is what version 0.9.0 adds after the hardness result of 3(e);
+section 6.9 is version 0.10.0, with the numbers as they stand today.
 "Solved" means the tool's own check passes with no warning: one connected zone
 per net that reaches all of its vias, no zone over a foreign pad, no neck
 under the minimum width.
@@ -331,7 +332,8 @@ yes-or-no question.
 - On real boards the nets and the layer were chosen automatically. A designer
   would choose them with the layout in mind.
 - "Solved" is the tool's own check with a 1 mm minimum width. It models what
-  KiCad fills; it does not run KiCad.
+  KiCad fills; it does not run KiCad. (For version 0.10.0 the zones of the
+  real boards that pass were filled by KiCad as a test: 6.9.)
 
 ### 6.7 Version 0.8.0: more attempts when there are warnings
 
@@ -536,7 +538,166 @@ small part of that: 2 s on a typical real board, 29 s on the largest.
 other orders nor the longer wait.
 
 
-### 6.9 Reproduce
+### 6.9 Version 0.10.0: dead ends, paths settled among the nets, the clearance of the design rules
+
+Three more steps for a split that still has warnings, and one correction to
+the check. The steps come after everything in 6.7 and 6.8, so a board that
+those solve comes out as before, and a split without warnings is still not
+touched.
+
+**1. Dead ends are left out.** The check counts a neck wherever a zone is
+thinner than the minimum width. Many of the necks that were left lead
+nowhere: the zone squeezes through a gap in a row of foreign vias into a
+pocket that holds none of its own vias. That copper joins nothing. Section 2
+does not ask the regions to cover the board, only to join each net's
+terminals at the full width, so the split is valid without it, and the tool
+now takes it out. Copper of a zone that is wide enough by itself, has no via
+or pad of the net within reach and hangs on the rest by thinner copper is cut
+out of the zone, together with the thin copper that leads only to it. The
+area stays empty. A pocket in the middle of a zone stays, because zones are
+written without holes. Every split looked at in the earlier attempts is tried
+this way, and the result is kept if it is better by the measure of 6.7.
+
+| Family | Boards | 0.9.0 | 0.10.0 |
+|---|---|---|---|
+| Planted | 3600 | 96.9% | 96.9% |
+| Walled | 1600 | 96.8% | 98.5% |
+| Streets | 1560 | 96.9% | 99.2% |
+
+Of the 51 walled boards that 0.9.0 does not solve, 27 are solved now, and 36
+of the 48 street boards, every one of them with copper left out. The street
+boards with six nets go from 91.4% to 98.6%. None of the 110 planted boards
+is solved. On them there is no dead end to leave out: the necks lie on the
+way between a net's own vias (107 of the boards have cells of 2 mm).
+
+![A walled board with three nets. Left: a valid split. Middle: the split of version 0.9.0, where one zone reaches through a neck into a pocket that holds none of its vias. Right: the pocket is left out.](img/dead-end-example.png)
+
+*A walled board with three nets. Left: the planted split. Middle: the best
+split of version 0.9.0; the blue zone reaches through a gap in a row of
+foreign vias (grey) into a pocket without a blue via, and the gap is a neck
+(circle). Right: the pocket is left out, 13 mm2 stay empty, and the split
+passes.*
+
+**2. Paths settled among the nets.** All attempts so far route the nets one
+after the other, and the net that goes first takes its way without regard for
+those that follow. Trying other orders (6.8) only changes who goes first. In
+the last attempt no net goes first. Every net is routed as if it were alone.
+Then, round after round, each net whose path comes too close to another's is
+routed again and pays for every cell near another net's path, a price that
+doubles from round to round and stays higher where nets keep meeting, so a
+net that has another way takes it. This is the negotiated routing of
+PathFinder (McMurchie and Ebeling 1995), where the signals of an FPGA settle
+who gets which wire. After at most six rounds the paths are routed for good,
+one net after the other, each leaving room where a later net has settled, and
+the zones are grown width first.
+
+| Family | Boards | 0.9.0 | 0.10.0 |
+|---|---|---|---|
+| Clustered (unknown whether a split exists) | 1500 | 67.7% | 71.9% |
+| Uniform (unknown whether a split exists) | 1500 | 40.3% | 46.1% |
+
+Of the 1380 random boards that 0.9.0 does not solve, 150 are solved now, 145
+of them with settled paths (9 with copper left out, 4 with both), and on 511
+the settled paths gave a better split. The gain grows with the number of
+nets: uniform boards with six nets 13.3% instead of 4.7%, with five 26.7%
+instead of 17.7%; clustered boards with six nets 39.0% instead of 32.3%. On
+the boards with a known split the settled paths are part of two solutions
+(one walled board, one street board): there the paths were not what failed.
+
+**3. The clearance of the design rules.** KiCad fills a zone with the larger
+of two clearances: the one the zone asks for, and the one of the net classes
+involved. (Tried with KiCad 10.0.8: a zone that asked for 0.076 mm, on a
+board whose rules say 0.152 mm, was filled with 0.153 mm of clearance.) The
+tool writes its zones with half the gap, 0.25 mm by default, and its check
+assumed that value whatever the board's rules say. If the board has a project
+file, it is now read, for this one thing:
+
+- *Never less than KiCad keeps.* If the class of the chosen nets asks for
+  more than half the gap, the zones ask for that and the check uses it. Pads
+  and vias of a class with a larger clearance are kept clear by that much.
+- *Less, if that helps.* Of the 122 real boards, 108 have a project file, and
+  on 105 of them the rules allow less than 0.25 mm (most often 0.2 mm, down
+  to 0.09 mm). If a split has warnings, the same zones are checked with the
+  clearance of the rules, also without their dead ends, and written with that
+  clearance if the result is better.
+- The gap between the zones and the edge clearance come from the rules only
+  with `--rules`, as before: they change every zone. Until 0.9.0 `--rules`
+  also made the check use half of the rule's clearance, which is less than
+  KiCad keeps. That is corrected.
+
+**Real boards.** The 122 boards of 6.5, the same files as for 0.9.0, with
+their project files and, for comparison, without them:
+
+| | 0.9.0 | 0.10.0 | 0.10.0, project files not read |
+|---|---|---|---|
+| Boards that pass with no warning | 22 | 38 | 36 |
+| Supply vias joined to their net's main zone | 96.2% | 96.5% | 96.3% |
+| Boards where every via is joined | 83 | 83 | 83 |
+| Boards with a neck under 1 mm | 98 | 79 | 82 |
+| Boards with a net that no split can join (6.8) | 22 | 19 | 22 |
+
+No board has fewer vias joined than with 0.9.0, and 7 have more. Of the 16
+boards that pass now and did not before, 15 have copper left out (between
+0.8 and 32 mm2 on a board, 4 mm2 on a typical one), 2 have settled paths and
+2 the clearance of the rules. Over all 122 boards a better split came from
+leaving out dead ends on 31, from the clearance of the rules on 13 and from
+settled paths on 8. Where the clearance of the rules is used, the test of 6.8
+uses it too, and for 4 of the 33 nets it no longer finds that no split can
+join them.
+
+**Tested against KiCad's own fill.** "Solved" is the tool's check, which
+models what KiCad fills (6.6). For the 38 real boards that pass, the written
+zones were therefore also filled by KiCad 10.0.8, and the filled copper was
+tested: are all vias of each net on one piece that is 1 mm wide? The
+designer's tracks and other zones were taken off the layer first, because the
+tool does not look at them. One board is a file of a newer KiCad that 10.0.8
+does not open. On all 22 boards that pass in 0.9.0 the answer is yes. On the
+15 that pass only now it is yes on 12. Two of the other three have keepout
+areas on the layer, which the tool leaves free only with `--keepouts`;
+without those areas KiCad's fill joins everything on both. The third is a
+file in the format of KiCad 5, in which the tool does not see through-hole
+pads. That is a reading error of every version so far, found by this test; 7
+of the 122 boards are in that format.
+
+**What stays the same, and what it costs.** Versions 0.9.0 and 0.10.0 were
+run side by side on 600 boards drawn from all five generated families. The
+523 boards that 0.9.0 solves come out identical, zones and messages. Of the
+other 77, 49 stay as they were and 28 get another split; 11 of those now
+pass. The 22 real boards that pass in 0.9.0 come out identical as well, with
+and without their project files.
+
+The extra steps cost little in sum, because the check got faster in the same
+version. For every net the check needs the shape that its zone has to keep
+clear of: all pads and vias of the other nets, grown by the clearance. Until
+0.9.0 that shape was worked out again for every split that was looked at,
+which on a board with many pads was most of the time of a check. Now it is
+kept. Measured with both versions back to back in one process:
+
+| Boards | 0.9.0 | 0.10.0 | |
+|---|---|---|---|
+| 523 generated boards that 0.9.0 solves | 1146 s | 836 s | 0.73 times |
+| 77 generated boards with warnings in 0.9.0 | 1781 s | 1756 s | 0.99 times |
+| 69 random boards with warnings in 0.9.0 | 1770 s | 1842 s | 1.04 times |
+| 50 of the 100 real boards with warnings in 0.9.0 | 3944 s | 4182 s | 1.06 times |
+
+A single board can take longer. Of the 50 real boards, 33 are faster than
+with 0.9.0 (a typical one takes 0.85 times as long), one in ten takes more
+than 1.9 times as long, the slowest 2.8 times. Settling the paths is the
+larger part of the new work: with that step switched off the 50 boards take
+0.81 times as long as with 0.9.0. Before the shape was kept, 0.10.0 took
+twice as long as 0.9.0 (measured on 29 of these boards). `--no-retry` still
+gives the first attempt only.
+
+One real board (M8SBC-486, 1723 pads) takes four minutes by itself and about
+ten when other boards run beside it, which is the limit per board in
+`bench/realboards.py`. When the limit strikes during one of the last steps,
+the tool goes on with what it has by then. In one such run the board kept the
+split of an earlier attempt, with the same vias joined and the same warnings;
+in another the test of 6.8 was not finished for it. The results on file are
+from runs in which this board finished within the limit.
+
+
+### 6.10 Reproduce
 
 ```
 pip install "shapely>=2.1" numpy scipy matplotlib
@@ -549,18 +710,21 @@ python bench/splitbench.py rerun old.jsonl new.jsonl # the boards not solved in 
 python bench/show.py example.png planted 19 --k 3 --pitch 2 --style maze --density 0.2
 python bench/show.py example.png streets 8 --k 6 --nx 9 --ny 7 --style blob --density 0.4
 python bench/realboards.py fetch DIR && python bench/realboards.py run DIR --out real.jsonl
+python bench/realboards.py run DIR --out real-no-rules.jsonl --no-rules   # without the boards' project files
 python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the same boards as an earlier run
 ```
 
 All generated boards come from fixed seeds, so the runs repeat exactly. The
 outcomes of the runs reported here are in `bench/results/`: `0.6.0/` (all
 families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5),
-`0.8.0/` and, directly in the folder, version 0.9.0. The real boards are
-whatever GitHub returned on the day of the first run; the later runs use the
-same list. For
-version 0.9.0 the files were downloaded again on 10 December 2026 (one board
-had changed since), and 0.8.0 was run again on these files so that the two
-versions are compared like for like: `0.8.0/real-again.jsonl`.
+`0.8.0/`, `0.9.0/` and, directly in the folder, version 0.10.0. The real
+boards are whatever GitHub returned on the day of the first run; the later
+runs use the same list. For version 0.9.0 the files were downloaded again on
+10 December 2026 (one board had changed since), and 0.8.0 was run again on
+these files so that the two versions are compared like for like:
+`0.8.0/real-again.jsonl`. Version 0.10.0 ran on the same files; `fetch` now
+also gets the project file of each board (130 of the 150 have one), and
+`real-no-rules.jsonl` is the run without them.
 
 ## 7. References
 
@@ -607,6 +771,9 @@ versions are compared like for like: `0.8.0/real-again.jsonl`.
   ICs. DAC 2024. [doi:10.1145/3649329.3657315](https://doi.org/10.1145/3649329.3657315)
 - F. M. Maley. Single-layer wire routing. PhD thesis, MIT, 1987.
   [hdl:1721.1/14657](https://hdl.handle.net/1721.1/14657)
+- L. McMurchie, C. Ebeling. PathFinder: a negotiation-based
+  performance-driven router for FPGAs. FPGA 1995, 111–117.
+  [doi:10.1145/201310.201328](https://doi.org/10.1145/201310.201328)
 - A. Tuzlak. The split-plane problem is NP-hard, already for two nets. Note,
   December 2026. [proof/split-two-nets.pdf](../proof/split-two-nets.pdf),
   [doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271)

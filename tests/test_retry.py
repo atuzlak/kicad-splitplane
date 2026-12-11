@@ -75,7 +75,20 @@ def test_another_order_of_the_nets_is_tried_last(monkeypatch):
     assert sum("routed in another order of the nets" in line for line in on.log) == 1
     assert sp.check(board["planted"], on.seeds, 1.0, [], on.holes, 0.5)     # the planted split is valid too
     monkeypatch.setattr(sp, "MORE_ORDERS", 0)
+    monkeypatch.setattr(sp, "NEGOTIATE", 0)              # the attempt after it finds a split here as well
     assert not sp.compute(board["text"], LAYER, board["nets"], **board["kw"]).ok
+
+
+def test_paths_settled_among_the_nets_come_last(monkeypatch):
+    # Two nets with ten vias each among thirty foreign ones. Whichever net is
+    # routed first takes its way without regard for the other, and both
+    # orders leave a neck. With no net going first there is a clean split.
+    board = splitbench.make("clustered", {"k": 2, "m": 10, "n_obs": 30}, 26)
+    on = sp.compute(board["text"], LAYER, board["nets"])
+    assert on.ok, on.log
+    assert sum("paths settled among the nets" in line for line in on.log) == 1
+    monkeypatch.setattr(sp, "NEGOTIATE", 0)
+    assert not sp.compute(board["text"], LAYER, board["nets"]).ok
 
 
 def test_the_better_split_wins_not_the_second():

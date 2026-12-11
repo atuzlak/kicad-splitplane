@@ -44,19 +44,19 @@ import re
 import sys
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
-from shapely import contains_xy
+from shapely import STRtree, contains_xy
 from shapely.affinity import rotate, translate
 from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 
 # =============================================================================
@@ -156,6 +156,7 @@ class Hole:
     shape: object
     net: str | None
     core: object = None        # copper that is there for certain, if `shape` is only a bounding box
+    more: float = 0.0          # clearance its net class asks for beyond what the zones keep (see _at_clearance)
 
     @property
     def r(self) -> float:
@@ -511,16 +512,23 @@ def voronoi_partition(seeds, outline, gap, edge, log):
 # A trapped via is topologically enclosed by other nets and has to be moved; a
 # target position is suggested.
 MORE_ORDERS = 3      # other routing orders tried when a split still has warnings after the usual attempts
+NEGOTIATE = 6        # rounds in which the nets settle their paths among themselves, as the very last attempt (0: off)
+DEAD_ENDS = True     # a split with necks is also tried without the copper that hangs on a neck and holds no via
 
 
 def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                         max_orders=24, progress=None, holes=(), min_neck=1.0,
-                        min_copper=0.25, ring=0.5, pretty=True, trace=None, retry=True):
+                        min_copper=0.25, ring=0.5, pretty=True, trace=None, retry=True, clear=None,
+                        info=None):
     """trace (optional): called as trace(stage, data) with the intermediate
     steps, for illustrations (web/make_gif.py); it does not change the result.
     retry: if the split has warnings, grow the zones a second time, width
     first (see grow() below), and keep that split if it is better. A split
-    without warnings is never touched."""
+    without warnings is never touched.
+    clear: what the fill keeps from other nets' pads and vias (half the gap
+    if not given).
+    info (a dict, optional): gets "left_out", {net: mm2} of copper left out of
+    the zones (see _without_dead_ends)."""
     usable = outline.buffer(-edge)
     x0, y0, x1, y1 = outline.bounds
     W, H = int(math.ceil((x1 - x0) / res)), int(math.ceil((y1 - y0) / res))
@@ -544,11 +552,12 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         return m
 
     nets = sorted({n for *_, n in seeds})
-    clear = gap / 2
+    shrink = gap / 2                                      # a zone is pulled back from its border by this
+    clear = shrink if clear is None else clear            # what the fill keeps from other nets' pads and vias
     radii = seed_radii(seeds, holes)
     pads = {n: [(x, y, r) for (x, y, m), r in zip(seeds, radii) if m == n] for n in nets}
     seed_cells = {n: sorted({cell(x, y) for x, y, _ in pads[n]}) for n in nets}
-    other = [(h.x, h.y, h.r) for h in holes if h.net not in nets]
+    other = [(h.x, h.y, h.r + h.more) for h in holes if h.net not in nets]
     core = discs(other, clear)                            # no zone copper at all
     hard_other = discs(other, clear + min_copper)         # too narrow for copper
     narrow_other = discs(other, clear + min_neck / 2)     # copper, but a neck
@@ -610,13 +619,16 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         patch[0, 0] = patch[0, -1] = patch[-1, 0] = patch[-1, -1] = False
     theirs = {}
 
-    def attempt(order, rec=None, wide=False):
+    def attempt(order, rec=None, wide=False, plan=None):
         """wide: paths also prefer passages that are wide enough for a zone of
         min_neck: more cells across than min_neck plus the gap, between
         whatever limits them (the board edge, other nets' ground around their
         pads, the corridors of paths routed earlier, other copper). This is
         the thickness condition of the problem (docs/split-plane-problem.md),
-        as a preference like `narrow`, not a ban."""
+        as a preference like `narrow`, not a ban.
+        plan: paths the nets settled on among themselves (negotiate() below).
+        A net then leaves room where a net that comes later in the order
+        wants to go."""
         spines, failed, total = {}, [], 0.0
         for net in order:
             foreign = np.zeros((H, W), bool)
@@ -647,13 +659,71 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                 tight = 50.0 * (~ndimage.binary_opening(~taken, structure=patch)
                                 | (ndimage.distance_transform_edt(~taken) * res < corridor))
             steps_ = [] if rec is not None else None
-            sp, f, t = route_net(net, blocked, 1.0 + 4.0 / np.maximum(d, 0.5) + 8.0 * narrow + tight, steps_)
+            cost = 1.0 + 4.0 / np.maximum(d, 0.5) + 8.0 * narrow + tight
+            if plan is not None:
+                later = np.zeros((H, W), bool)
+                for m in order[order.index(net) + 1:]:
+                    later |= plan[m]
+                if later.any():
+                    cost = cost + 30.0 * np.clip((reach - ndimage.distance_transform_edt(~later)) / span, 0, 1)
+            sp, f, t = route_net(net, blocked, cost, steps_)
             if rec is not None:
                 rec[net] = {"blocked": blocked, "steps": steps_, "start": seed_cells[net][0]}
             spines[net] = sp
             total += t
             failed += [(net, divmod(k, W)) for k in f]
         return spines, failed, total
+
+    reach = (min_neck + gap) / res + 1                    # cells two paths are apart when both zones are wide enough
+    span = max(reach - block_r, 0.5)                      # cells over which the price of coming closer rises
+
+    def negotiate(rounds):
+        """Paths for all nets at once, with no net going first (after McMurchie
+        and Ebeling, PathFinder, 1995, where the signals of an FPGA settle who
+        gets which wire): every net is first routed as if it were alone. Then,
+        round after round, each net that is too close to another is routed
+        again and pays for every cell within reach of another net's path. The
+        price doubles each round and stays higher where nets have met before,
+        so a net that has another way takes it and a net that has none stays.
+        Returns the paths, which may still cross, and the vias no path reaches."""
+        fixed, plan, lost = {}, {}, []
+        for net in nets:
+            foreign = np.zeros((H, W), bool)
+            for m in nets:
+                if m != net:
+                    for r, c in seed_cells[m]:
+                        foreign[r, c] = True
+            d = ndimage.distance_transform_edt(~foreign)
+            if net not in theirs:
+                theirs[net] = discs([p for m in nets if m != net for p in pads[m]], gap + 0.71 * res)
+            taken = ~inside | core | theirs[net]
+            tight = 50.0 * (~ndimage.binary_opening(~taken, structure=patch)
+                            | (ndimage.distance_transform_edt(~taken) * res < corridor))
+            fixed[net] = ((d <= block_r) | hard_seed[net] | hard_other,
+                          1.0 + 4.0 / np.maximum(d, 0.5)
+                          + 8.0 * ((d <= narrow_r) | narrow_seed[net] | narrow_other) + tight)
+            plan[net], f, _ = route_net(net, *fixed[net])
+            lost += [(net, divmod(k, W)) for k in f]
+        near = {n: ndimage.distance_transform_edt(~plan[n]) for n in nets}
+        met, price = np.zeros((H, W)), 4.0
+        for _ in range(rounds):
+            close = sum((near[n] <= reach / 2).astype(int) for n in nets) >= 2
+            if not close.any():
+                break
+            met += close
+            moved = False
+            for net in nets:
+                others = np.minimum.reduce([near[m] for m in nets if m != net])
+                if not (plan[net] & (others <= reach)).any():
+                    continue                             # this net is in nobody's way
+                cost = fixed[net][1] + price * np.clip((reach - others) / span, 0, 1) + 2.0 * met
+                new = route_net(net, fixed[net][0], cost)[0]
+                if (new != plan[net]).any():
+                    plan[net], near[net], moved = new, ndimage.distance_transform_edt(~new), True
+            if not moved and price > 1000:
+                break
+            price *= 2
+        return plan, lost
 
     orders = list(itertools.permutations(nets))
     if len(orders) > max_orders:
@@ -686,7 +756,7 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         trace("routing", {"grid": (x0, y0, res, H, W), "inside": inside, "order": order,
                           "nets": rec, "spines": spines})
 
-    keep = {n: [Point(x, y).buffer(r + clear) for x, y, r in pads[n]] for n in nets}
+    keep = {n: [Point(x, y).buffer(r + shrink) for x, y, r in pads[n]] for n in nets}
 
     def grow(width_first, spines, failed):
         """Zones from the spines. Usual way: every cell goes to the nearest
@@ -724,7 +794,7 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
         rings = np.zeros((H, W), int)
         ring_owner = np.full((H, W), -1)
         for i, n in enumerate(nets):
-            m = discs(pads[n], clear + ring) & ~srcs
+            m = discs(pads[n], shrink + ring) & ~srcs
             rings += m
             ring_owner[m] = i
         m = rings == 1
@@ -754,31 +824,34 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                     boxes.append(box(x0 + a * res, y0 + r * res, x0 + b * res, y0 + (r + 1) * res))
             cells[n] = unary_union(boxes)
         zones = tidy(cells, usable, gap, keep, holes, min_neck,
-                     [16 * res, 12 * res, 8 * res, 4 * res, 2 * res] if pretty else [], whole=width_first)
+                     [16 * res, 12 * res, 8 * res, 4 * res, 2 * res] if pretty else [], whole=width_first,
+                     clear=clear)
         if trace and not width_first:
             trace("tidy", {"raw": {n: c.intersection(usable) for n, c in cells.items()}, "regions": zones})
         return zones
 
     def worst(zones, lines):
-        """How bad a split is: (vias and pads not on the main piece of their
-        net's copper, warnings that break a zone, thin necks). Smaller is better."""
-        loose = 0
-        for n in nets:
-            pieces = simulate_fill(zones[n], n, holes, gap / 2, seeds=seeds) if holes else _parts(zones[n])
-            on = defaultdict(int)
-            for x, y, m in seeds:
-                if m == n and pieces:
-                    p = Point(x, y)
-                    i = min(range(len(pieces)), key=lambda i: pieces[i].distance(p))
-                    if pieces[i].distance(p) <= _seed_reach(x, y, n, holes, 0.5):
-                        on[i] += 1
-            loose += sum(m == n for *_, m in seeds) - max(on.values(), default=0)
-        bad = [l for l in lines if l.startswith("!")]
-        return loose, sum("neck" not in l for l in bad), sum("neck" in l for l in bad)
+        return _worst(zones, lines, nets, seeds, holes, clear)
+
+    def judge(zones):
+        """(zones, warnings, score, copper left out) of a split. If it has
+        necks, it is also looked at without the copper that hangs on a neck
+        and holds no via of its net (_without_dead_ends), and the better of
+        the two counts."""
+        lines = []
+        check(zones, seeds, min_neck, lines, holes, gap, clear=clear)
+        score = worst(zones, lines)
+        cut = _without_dead_ends(zones, seeds, holes, clear, min_neck) if score[2] and DEAD_ENDS else None
+        if cut:
+            lines2 = []
+            check(cut[0], seeds, min_neck, lines2, holes, gap, clear=clear)
+            if worst(cut[0], lines2) < score:
+                return cut[0], lines2, worst(cut[0], lines2), cut[1]
+        return zones, lines, score, None
 
     regions = grow(False, spines, failed)
     first = []
-    if retry and not check(regions, seeds, min_neck, first, holes, gap):
+    if retry and not check(regions, seeds, min_neck, first, holes, gap, clear=clear):
         # Two more attempts, each kept only if it checks out better than what
         # there is: the same paths with the zones grown width first, then the
         # paths routed again with a wider berth and grown width first. Routing
@@ -790,7 +863,8 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
             start = best_so_far = worst(regions, first)
         except Exception:                                # cannot compare: the usual split stands
             start = None
-        note = None
+        note = left = None
+        looked = [(regions, failed, None, start)]        # every split looked at: zones, trapped vias, what it is, score
         for wide in ((False, True) if start is not None else ()):
             try:
                 if not wide:
@@ -800,16 +874,17 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                 else:
                     sp2, failed2 = attempt(order, wide=True)[:2]
                 again, lines = grow(True, sp2, failed2), []
-                check(again, seeds, min_neck, lines, holes, gap)
+                check(again, seeds, min_neck, lines, holes, gap, clear=clear)
                 score = worst(again, lines)
             except Exception:                            # what there is stands
                 continue
             if trace:
                 trace("retry", {"wide": wide, "spines": sp2, "regions": again, "warnings": lines})
+            text = ("paths routed again with a wider berth, zones grown width first" if wide
+                    else "zones grown width first")
+            looked.append((again, failed2, text, score))
             if score < best_so_far:
-                regions, failed, best_so_far = again, failed2, score
-                note = ("paths routed again with a wider berth, zones grown width first" if wide
-                        else "zones grown width first")
+                regions, failed, best_so_far, note = again, failed2, score, text
             if best_so_far == (0, 0, 0):
                 break
         # Still not clean: other routing orders of the nets. route() chose its
@@ -842,21 +917,68 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
                                 continue
                             known.add(same(sp2))
                         again, lines = grow(True, sp2, failed2), []
-                        check(again, seeds, min_neck, lines, holes, gap)
+                        check(again, seeds, min_neck, lines, holes, gap, clear=clear)
                         score = worst(again, lines)
                         if trace:
                             trace("retry", {"wide": wide, "order": o, "spines": sp2, "regions": again,
                                             "warnings": lines})
+                        text = (f"paths routed in another order of the nets ({' -> '.join(o)})"
+                                + (" with a wider berth" if wide else "") + ", zones grown width first")
+                        looked.append((again, failed2, text, score))
                         if score < best_so_far:
-                            regions, failed, best_so_far = again, failed2, score
-                            note = (f"paths routed in another order of the nets ({' -> '.join(o)})"
-                                    + (" with a wider berth" if wide else "") + ", zones grown width first")
+                            regions, failed, best_so_far, note = again, failed2, score, text
                         if best_so_far == (0, 0, 0):
                             break
                 except Exception:                        # what there is stands
                     continue
+        # What follows was added after 0.9.0 and comes last, so that a board
+        # the attempts above solve comes out exactly as before.
+        # Still not clean: a neck often leads only to a pocket of copper that
+        # holds no via of its net (behind a row of foreign pins, say). Every
+        # split looked at so far is tried without such dead ends
+        # (_without_dead_ends); kept only if better.
+        if start is not None and best_so_far != (0, 0, 0) and DEAD_ENDS and min_neck:
+            for zones, failed2, text, score in looked:
+                if not score[2] or best_so_far == (0, 0, 0):
+                    continue
+                try:
+                    cut = _without_dead_ends(zones, seeds, holes, clear, min_neck)
+                    if cut:
+                        lines = []
+                        check(cut[0], seeds, min_neck, lines, holes, gap, clear=clear)
+                        if worst(cut[0], lines) < best_so_far:
+                            regions, failed, best_so_far, note, left = cut[0], failed2, worst(cut[0], lines), text, cut[1]
+                except Exception:                        # what there is stands
+                    continue
+        # Still not clean: every attempt so far routed the nets one after the
+        # other, and whichever net goes first takes its way without regard for
+        # the ones that follow. Last, the nets settle their paths among
+        # themselves (negotiate() above); the paths are then routed for good in
+        # the order found at the start, each net leaving room where a later
+        # one settled. Kept only if better, like the attempts above.
+        if (start is not None and best_so_far != (0, 0, 0) and NEGOTIATE and len(nets) > 1
+                and len(seeds) * H * W <= 20e6):
+            try:
+                plan = negotiate(NEGOTIATE)[0]
+                for o in (order, order[::-1]):
+                    sp2, failed2 = attempt(o, wide=True, plan=plan)[:2]
+                    again, lines, score, cut = judge(grow(True, sp2, failed2))
+                    if trace:
+                        trace("retry", {"wide": True, "order": o, "plan": plan, "spines": sp2, "regions": again,
+                                        "warnings": lines})
+                    if score < best_so_far:
+                        regions, failed, best_so_far, left = again, failed2, score, cut
+                        note = "paths settled among the nets, zones grown width first"
+                    if best_so_far == (0, 0, 0):
+                        break
+            except Exception:                            # what there is stands
+                pass
         if note:
             log.append(f"{note} ({sum(start[1:])} warning(s) with the usual halfway borders)")
+        if left:
+            log.append(_left_out_line(left) + ("" if note else f" ({sum(start[1:])} warning(s) with it)"))
+            if info is not None:
+                info["left_out"] = left
 
     for n, (r, c) in failed:
         p = Point(cx[c], cy[r])
@@ -867,6 +989,24 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
             msg += f" -> move it to ~({q.x:.2f}, {q.y:.2f}) ({p.distance(q):.1f} mm fanout)"
         log.append(msg)
     return regions
+
+
+def _worst(zones, lines, nets, seeds, holes, clear):
+    """How bad a split is: (vias and pads not on the main piece of their
+    net's copper, warnings that break a zone, thin necks). Smaller is better."""
+    loose = 0
+    for n in nets:
+        pieces = simulate_fill(zones[n], n, holes, clear, seeds=seeds) if holes else _parts(zones[n])
+        on = defaultdict(int)
+        for x, y, m in seeds:
+            if m == n and pieces:
+                p = Point(x, y)
+                i = min(range(len(pieces)), key=lambda i: pieces[i].distance(p))
+                if pieces[i].distance(p) <= _seed_reach(x, y, n, holes, 0.5):
+                    on[i] += 1
+        loose += sum(m == n for *_, m in seeds) - max(on.values(), default=0)
+    bad = [l for l in lines if l.startswith("!")]
+    return loose, sum("neck" not in l for l in bad), sum("neck" in l for l in bad)
 
 
 # =============================================================================
@@ -903,10 +1043,11 @@ def _octilinear(geom):
                 [_octilinear_ring(list(i.coords)) for i in p.interiors]) for p in _parts(geom)])))
 
 
-def _defects(regions, keep, holes, gap, min_neck):
+def _defects(regions, keep, holes, gap, min_neck, clear=None):
     """Count what makes a split worse: islands, pad rings not covered, zones over
     another net's pad, zones closer than the gap, thin necks."""
     n = 0
+    clear = gap / 2 if clear is None else clear
     for net, r in regions.items():
         parts = _parts(r)
         n += len(parts) - 1
@@ -914,7 +1055,7 @@ def _defects(regions, keep, holes, gap, min_neck):
         n += sum(1 for h in holes if h.net in regions and h.net != net
                  and r.intersects(h.shape.buffer(gap / 2)))
         if min_neck:
-            copper = unary_union(simulate_fill(r, net, holes, gap / 2)) if holes else r
+            copper = unary_union(simulate_fill(r, net, holes, clear)) if holes else r
             n += len(_parts(copper.buffer(-min_neck / 2).buffer(min_neck / 2))) > len(_parts(copper))
     nets = sorted(regions)
     n += sum(regions[a].distance(regions[b]) < gap * 0.9
@@ -965,7 +1106,8 @@ def _clean_cover(cover, keep, zone=None, thin=0.4):
     return {n: _polygons(g.buffer(0.01, join_style=2).buffer(-0.01, join_style=2)) for n, g in out.items()}
 
 
-def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=3.0, whole=False):
+def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=3.0, whole=False,
+         clear=None):
     """Zones from grid regions: smoothed and octilinear where that does no harm.
     Around pads where the smooth border would be worse, the exact grid border
     is kept (within `patch` mm); both are partitions, so the gap stays intact.
@@ -984,7 +1126,7 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
         from shapely import coverage_simplify
     except ImportError:  # shapely < 2.1
         return raw
-    limit = _defects(raw, keep, holes, gap, min_neck)
+    limit = _defects(raw, keep, holes, gap, min_neck, clear)
     pieces = sum(len(_parts(g)) for g in raw.values())
     for tol in tolerances:
         try:
@@ -1001,7 +1143,7 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
                 cover = {n: _polygons(cover[n].difference(area).union(exact[n].intersection(area)))
                          for n in nets}
             cand = shrink(_clean_cover(cover, keep, area.buffer(1.0)))
-            if _defects(cand, keep, holes, gap, min_neck) <= limit and (
+            if _defects(cand, keep, holes, gap, min_neck, clear) <= limit and (
                     not whole or sum(len(_parts(g)) for g in cand.values()) <= pieces):
                 return cand
         except GEOSException:
@@ -1015,19 +1157,45 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
 # =============================================================================
 # 4. Checks and output
 # =============================================================================
+_FOREIGN = {}        # (net, clearance) -> (the holes, their union): what _foreign() worked out last
+
+
+def _foreign(holes, net, clear):
+    """What a zone of `net` keeps clear of: every other net's via, pad and
+    hole, grown by its clearance, as one shape. It is the same for every
+    split of a board that is looked at, and working it out is most of the
+    time of a check on a board with many pads, so the last few are kept.
+    The holes themselves are kept with it and compared one by one, so a
+    shape is only ever used again for the very same holes."""
+    key = (net, clear)
+    hit = _FOREIGN.get(key)
+    if hit is not None and len(hit[0]) == len(holes) and all(a is b for a, b in zip(hit[0], holes)):
+        return hit[1]
+    shape = unary_union([h.shape.buffer(clear + h.more) for h in holes if h.net != net])
+    _FOREIGN.pop(key, None)
+    while len(_FOREIGN) >= 16:
+        _FOREIGN.pop(next(iter(_FOREIGN)))
+    _FOREIGN[key] = (tuple(holes), shape)
+    return shape
+
+
 def simulate_fill(region, net, holes, clear, thermal_gap=0.5, seeds=()):
     """Roughly what KiCad fills: the zone minus clearance around every other
     net's via / pad / hole, without islands that touch none of the net's pads.
     Seeds without a hole (SMD stand-ins for vias still to be placed) count as pads."""
-    foreign = unary_union([h.shape.buffer(clear) for h in holes if h.net != net])
+    foreign = _foreign(holes, net, clear)
     fill = region.difference(foreign) if not foreign.is_empty else region
     pads = [h.shape.buffer(thermal_gap + 0.1) for h in holes if h.net == net]
     pads += [Point(x, y).buffer(0.3 + thermal_gap + 0.1) for x, y, n in seeds if n == net]
     return [p for p in _parts(fill) if any(p.intersects(q) for q in pads)] if pads else _parts(fill)
 
 
-def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5):
+def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5, clear=None):
+    """clear: what the fill keeps from other nets' pads and vias (half the gap
+    if not given). Whether a zone runs over another net's pad is a matter of
+    its outline, which keeps half the gap whatever the fill does."""
     ok = True
+    clear = gap / 2 if clear is None else clear
     for net, r in sorted(regions.items()):
         parts = _parts(r)
         if len(parts) > 1:
@@ -1039,7 +1207,7 @@ def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5):
                 if h.net in regions and h.net != net and r.intersects(h.shape.buffer(gap / 2)):
                     ok = False
                     log.append(f"! {net}: zone runs over a {h.net} pad/via at ({h.x:.2f}, {h.y:.2f})")
-            filled = simulate_fill(r, net, holes, gap / 2, thermal_gap, seeds)
+            filled = simulate_fill(r, net, holes, clear, thermal_gap, seeds)
             copper = unary_union(filled)
             if len(filled) > len(parts):
                 ok = False
@@ -1057,6 +1225,57 @@ def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5):
     if ok:
         log.append("OK: one connected zone per net, no thin necks")
     return ok
+
+
+def _left_out_line(left):
+    return ("copper that hangs on a neck and holds no via of its net is left out: "
+            + ", ".join(f"{n} {a:.1f} mm2" for n, a in sorted(left.items())))
+
+
+def _without_dead_ends(regions, seeds, holes, clear, min_neck, thermal_gap=0.5):
+    """The zones without copper that hangs on a neck and holds no pad or via
+    of its net: a pocket behind a row of foreign pins, say. Such copper
+    carries no current, and the neck that leads to it is no bottleneck. It is
+    cut out of the zone and the area stays empty. Returns (zones, {net: mm2
+    left out}), or None if there is nothing of the kind. A pocket in the
+    middle of a zone stays, because a zone is written without holes."""
+    out, gone = dict(regions), {}
+    for net, r in regions.items():
+        if r.is_empty:
+            continue
+        copper = unary_union(simulate_fill(r, net, holes, clear, thermal_gap, seeds)) if holes else r
+        wide = [p for p in _parts(copper.buffer(-min_neck / 2).buffer(min_neck / 2)) if p.area > 1e-6]
+        if len(wide) < 2:
+            continue
+        pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
+        holds = [any(p.distance(q) <= reach + 1.0 for q, reach in pads) for p in wide]
+        dead = [p for p, h in zip(wide, holds) if not h]
+        if not dead or len(dead) == len(wide):
+            continue
+        live = [p for p, h in zip(wide, holds) if h]
+        tree, spare = STRtree(live), {}
+        thin = [t for t in _parts(copper.difference(unary_union(wide).buffer(1e-3))) if t.area > 1e-6]
+
+        def leads_nowhere(i):
+            """Does thin piece i touch at most one live piece, and no pad? Asked
+            once per piece, and only of the live pieces next to it."""
+            if i not in spare:
+                grown = thin[i].buffer(0.01)
+                beside = unary_union([live[j] for j in sorted(tree.query(grown))])
+                spare[i] = (len(_parts(beside.intersection(grown))) <= 1
+                            and not any(thin[i].distance(q) <= reach for q, reach in pads))
+            return spare[i]
+
+        for pocket in sorted(dead, key=lambda p: p.area):
+            near = pocket.buffer(0.01)
+            # with it go the thin pieces that lead to it and to nothing else
+            neck = [t for i, t in enumerate(thin) if t.intersects(near) and leads_nowhere(i)]
+            new = _polygons(out[net].difference(unary_union([pocket] + neck).buffer(0.02)))
+            if sum(len(p.interiors) for p in _parts(new)) > sum(len(p.interiors) for p in _parts(out[net])):
+                continue                                 # would need a hole in the zone
+            gone[net] = gone.get(net, 0.0) + pocket.area
+            out[net] = new
+    return (out, gone) if gone else None
 
 
 def _seed_reach(x, y, net, holes, thermal_gap):
@@ -1127,16 +1346,17 @@ def _joined_at_width(copper, pads, w, stub=1.0):
 
 
 def check_currents(regions, seeds, currents, log, holes=(), gap=0.5, thermal_gap=0.5,
-                   copper_um=35.0, temp_rise=10.0, inner=True) -> dict:
+                   copper_um=35.0, temp_rise=10.0, inner=True, clear=None) -> dict:
     """{net: {amps, needs_mm, narrowest_mm, ok}} for the nets in `currents`,
     with one log line each ("! ..." where the zone is too narrow).
     narrowest_mm is None where the zone is wide enough."""
     basis = f"IPC-2221: {'inner' if inner else 'outer'} layer, {copper_um:g} um copper, {temp_rise:g} K rise"
     out = {}
+    clear = gap / 2 if clear is None else clear
     for net, amps in currents.items():
         need = width_for_current(amps, copper_um, temp_rise, inner)
         r = regions[net]
-        copper = unary_union(simulate_fill(r, net, holes, gap / 2, thermal_gap, seeds)) if holes else r
+        copper = unary_union(simulate_fill(r, net, holes, clear, thermal_gap, seeds)) if holes else r
         pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
         narrow = None
         if not _joined_at_width(copper, pads, need):
@@ -1171,7 +1391,7 @@ def check_currents(regions, seeds, currents, log, holes=(), gap=0.5, thermal_gap
 _THIN = 0.001                 # mm by which a clearance outline may be cut short when thinned out
 
 
-def _room(net, outline, holes, gap, edge, keepouts=()):
+def _room(net, outline, holes, gap, edge, keepouts=(), clear=None):
     """Where copper of `net` can be at all: the board without the edge
     clearance and the keepout areas, minus the clearance around every pad,
     via and hole of another net. Generous on purpose (no gap to other zones,
@@ -1184,7 +1404,8 @@ def _room(net, outline, holes, gap, edge, keepouts=()):
     room = outline.buffer(-edge) if edge else outline
     if keepouts:
         room = room.difference(unary_union(list(keepouts)))
-    foreign = [(h.shape if h.core is None else h.core).buffer(gap / 2).simplify(_THIN)
+    foreign = [(h.shape if h.core is None else h.core).buffer((gap / 2 if clear is None else clear) + h.more)
+               .simplify(_THIN)
                for h in holes if h.net != net]
     if foreign:
         room = room.difference(unary_union(foreign))
@@ -1251,7 +1472,7 @@ def _joined_alone(room, pads, w, stub=1.0, exact=False):
 
 
 def prove_impossible(nets, seeds, outline, holes, gap=0.5, edge=0.5, min_neck=1.0, keepouts=(),
-                     thermal_gap=0.5, tol=0.02):
+                     thermal_gap=0.5, tol=0.02, clear=None):
     """For each of `nets` that cannot be joined at min_neck even with all
     other zones gone: {net, widest_mm, vias, near}. vias are the ones cut off
     at min_neck, widest_mm is the widest copper that still reaches all of the
@@ -1259,7 +1480,8 @@ def prove_impossible(nets, seeds, outline, holes, gap=0.5, edge=0.5, min_neck=1.
     near is where it gets too narrow for more (None if unknown).
 
     A proof within the tool's model of the board: the outline, the edge
-    clearance, and gap/2 of clearance around other nets' pads, vias and holes.
+    clearance, and `clear` (half the gap if not given) around other nets'
+    pads, vias and holes.
     It errs on the side of "possible": the room for the net is taken too
     large rather than too small, width is measured as leniently as check()
     does, the last millimetre to a via may be thinner (as in the current
@@ -1272,7 +1494,7 @@ def prove_impossible(nets, seeds, outline, holes, gap=0.5, edge=0.5, min_neck=1.
         pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
         if len(pads) < 2:
             continue
-        room = _room(net, outline, holes, gap, edge, keepouts)
+        room = _room(net, outline, holes, gap, edge, keepouts, clear)
         off = _joined_alone(room, pads, min_neck - tol)[0]
         if not off:
             continue
@@ -1295,21 +1517,33 @@ def prove_impossible(nets, seeds, outline, holes, gap=0.5, edge=0.5, min_neck=1.
     return out
 
 
-def _impossible_lines(found, min_neck, gap):
+def _impossible_lines(found, min_neck, gap, clear=None, asked=None, more=False):
+    """asked: the clearance the design rules ask for, if known. more: some
+    pads are kept clear by more, because their net class asks for it."""
     lines = []
+    clear = gap / 2 if clear is None else clear
+    most = ", more where a net class asks for it" if more else ""
+    if asked and clear <= asked + 1e-9:
+        less = ""                                        # the rules allow no less
+    elif asked:
+        less = f", or use less clearance (the design rules allow {asked:g} mm)"
+    else:
+        less = None
     for f in found:
         (x, y), more = f["vias"][0], len(f["vias"]) - 1
         which = f"the via/pad at ({x:.2f}, {y:.2f})" + (f" (and {more} more)" if more else "")
         if f["widest_mm"] <= 0:
-            lines.append(f"{f['net']}: no split can connect {which} on this layer: with {gap / 2:g} mm of clearance "
-                         "to other nets' pads and vias, no copper gets to it. Move it, or use a smaller gap "
-                         "if the design rules allow.")
+            lines.append(f"{f['net']}: no split can connect {which} on this layer: with {clear:g} mm of clearance "
+                         f"to other nets' pads and vias{most}, no copper gets to it. "
+                         + ("Move it, or use a smaller gap if the design rules allow." if less is None
+                            else f"Move it{less}."))
         else:
             where = f", narrowest near ({f['near'][0]:.2f}, {f['near'][1]:.2f})" if f["near"] else ""
             lines.append(f"{f['net']}: no split can join {which} to the rest of {f['net']} with copper "
-                         f"{min_neck:g} mm wide: past other nets' pads and vias (with {gap / 2:g} mm of clearance), "
+                         f"{min_neck:g} mm wide: past other nets' pads and vias (with {clear:g} mm of clearance{most}), "
                          f"keepouts and the board edge only {f['widest_mm']:.2f} mm fits{where}. "
-                         "Move it, accept a neck there, or use a smaller gap if the design rules allow.")
+                         + ("Move it, accept a neck there, or use a smaller gap if the design rules allow."
+                            if less is None else f"Move it or accept a neck there{less}."))
     return lines
 
 
@@ -1341,13 +1575,13 @@ def strip_old_zones(text, layer, nets):
     return "".join(out), removed
 
 
-def _zone_sexpr(poly, net, layer, table, gap, prio):
+def _zone_sexpr(poly, net, layer, table, gap, prio, clear=None):
     num = next((k for k, v in table.items() if v == net), None)
     net_tok = f'(net {num}) (net_name "{net}")' if num is not None else f'(net "{net}")'
     pts = " ".join(f"(xy {x:.4f} {y:.4f})" for x, y in list(poly.exterior.coords)[:-1])
     return (f'\t(zone {net_tok} (layer "{layer}") (uuid "{uuid.uuid4()}")\n'
             f'\t\t(name "splitplane_{net}") (priority {prio}) (hatch edge 0.5)\n'
-            f'\t\t(connect_pads yes (clearance {gap / 2:.3f}))\n'
+            f'\t\t(connect_pads yes (clearance {gap / 2 if clear is None else clear:.3f}))\n'
             f'\t\t(min_thickness 0.25) (filled_areas_thickness no)\n'
             f'\t\t(fill (thermal_gap 0.5) (thermal_bridge_width 0.5))\n'
             f'\t\t(polygon (pts {pts}))\n\t)\n')
@@ -1362,8 +1596,8 @@ def zone_parts(regions):
     return [(p.simplify(0.05), n, k) for k, (p, n) in enumerate(parts)]
 
 
-def insert_zones(text, regions, layer, table, gap):
-    zones = "".join(_zone_sexpr(p, n, layer, table, gap, k) for p, n, k in zone_parts(regions))
+def insert_zones(text, regions, layer, table, gap, clear=None):
+    zones = "".join(_zone_sexpr(p, n, layer, table, gap, k, clear) for p, n, k in zone_parts(regions))
     end = text.rstrip().rfind(")")
     return text[:end] + zones + ")\n"
 
@@ -1382,11 +1616,12 @@ class Result:
     keepouts: list | None = None                 # None: keepouts not used
     currents: dict | None = None                 # None: no currents given (see check_currents)
     impossible: list = field(default_factory=list)   # what no split can do (see prove_impossible)
+    left_out: dict = field(default_factory=dict)     # {net: mm2} of copper left out (see _without_dead_ends)
 
 
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, progress=None, smooth=True, keepouts=False,
-            currents=None, copper_um=None, temp_rise=10.0, retry=True) -> Result:
+            currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None, rules=None) -> Result:
     """Partition only; result.board_text is None. Raises ValueError on unusable input.
     retry=False: never grow the zones a second time (see connected_partition).
     keepouts=True leaves the layer's copper-pour keepout areas free: they are
@@ -1394,7 +1629,17 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
     currents={net: amps} also checks that each of those zones is wide enough
     for its current (see check_currents); the zones themselves do not change.
     copper_um: copper thickness of the layer, by default from the board's
-    stackup, else 35."""
+    stackup, else 35.
+    clear: the clearance the zones ask for to other nets' pads and vias (half
+    the gap if not given); the zones are written with it.
+    rules: the board's design rules as design_rules() returns them. KiCad
+    fills a zone with the larger of the zone's clearance and the net classes'
+    clearance, so with the rules known the check does the same: never less
+    than the nets' own clearance, and more around pads of a class that asks
+    for more. And if the split has warnings although the rules allow less
+    clearance than the zones ask for, the same zones are checked with the
+    clearance of the rules and written with it if that is better (not with
+    retry=False)."""
     log = []
     nets = list(dict.fromkeys(nets))
     if len(nets) < 2:
@@ -1417,7 +1662,19 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         raise ValueError(f"No vias/THT pads found for: {', '.join(missing)}{hint}")
     outline = board_outline(board)
     holes = collect_holes(board, layer)
-    area, areas = outline, None
+    asked = (rules or {}).get("gap")                     # the clearance the rules ask around the nets' copper
+    if asked and asked > (gap / 2 if clear is None else clear) + 1e-9:
+        log.append(f"design rules: the nets' clearance is {asked:g} mm, more than the "
+                   f"{gap / 2 if clear is None else clear:g} mm the zones would ask for; KiCad fills with "
+                   f"{asked:g} mm, so the zones ask for that")
+        clear = asked
+    if asked:
+        holes = _at_clearance(holes, rules, gap / 2 if clear is None else clear)
+        wider = sorted({h.more for h in holes if h.more})
+        if wider:
+            log.append(f"design rules: {sum(1 for h in holes if h.more)} pad(s)/via(s) of net classes that ask "
+                       f"for more clearance are kept clear by up to {wider[-1] + (gap / 2 if clear is None else clear):g} mm")
+    area, areas, info = outline, None, {}
     if keepouts:
         areas = [a for a in keepout_areas(board, layer) if a.intersects(outline)]
         if areas:
@@ -1431,8 +1688,38 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         regions = voronoi_partition(seeds, area, gap, edge, log)
     else:
         regions = connected_partition(seeds, area, gap, edge, log, res=res, progress=progress,
-                                      holes=holes, min_neck=min_neck, pretty=smooth, retry=retry)
-    clean = check(regions, seeds, min_neck, log, holes, gap)
+                                      holes=holes, min_neck=min_neck, pretty=smooth, retry=retry, clear=clear,
+                                      info=info)
+    lines = []
+    clean = check(regions, seeds, min_neck, lines, holes, gap, clear=clear)
+    used = gap / 2 if clear is None else clear
+    if not clean and retry and asked and asked < used - 1e-9:
+        # The zones ask for more clearance to other nets' pads and vias than
+        # the design rules do (0.25 mm with the default gap; a rule is often
+        # 0.2 mm or less). With the clearance of the rules the same zones fill
+        # more of the space between foreign pads. Kept only if that is better.
+        try:
+            holes2, before = _at_clearance(holes, rules, asked), sum(l.startswith("!") for l in lines)
+            best, kept = _worst(regions, lines, nets, seeds, holes, used), None
+            cut = _without_dead_ends(regions, seeds, holes2, asked, min_neck) if min_neck and DEAD_ENDS else None
+            for zones, left in [(regions, None)] + ([cut] if cut else []):
+                lines2 = []
+                clean2 = check(zones, seeds, min_neck, lines2, holes2, gap, clear=asked)
+                score = _worst(zones, lines2, nets, seeds, holes2, asked)
+                if score < best:
+                    best, kept = score, (zones, lines2, clean2, left)
+            if kept:
+                log.append(f"clearance to other nets' pads and vias as in the design rules: {asked:g} mm instead "
+                           f"of {used:g} mm ({before} warning(s) with {used:g} mm)")
+                regions, lines, clean, left = kept
+                if left:
+                    log.append(_left_out_line(left))
+                    info["left_out"] = {n: info.get("left_out", {}).get(n, 0) + left.get(n, 0)
+                                        for n in {*info.get("left_out", {}), *left}}
+                holes, clear, used = holes2, asked, asked
+        except Exception:                                # what there is stands
+            pass
+    log += lines
     ok = clean and not any(l.startswith("!") and "keepout" in l for l in log)
     impossible = []
     if not clean and min_neck:
@@ -1442,36 +1729,38 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         try:
             arcs = any((child(g, "layer") or [None, None])[1] == "Edge.Cuts" for g in children(board, "gr_arc"))
             impossible = prove_impossible(warned, seeds, outline, holes, gap, 0.0 if arcs else edge,
-                                          min_neck, areas or ())
+                                          min_neck, areas or (), clear=clear)
         except Exception:                                # a proof that fails is no proof; the split stands
             impossible = []
-        log += _impossible_lines(impossible, min_neck, gap)
+        log += _impossible_lines(impossible, min_neck, gap, used, asked, any(h.more for h in holes))
         if warned and not impossible:
             log.append(f"each net alone can be joined at {min_neck:g} mm, so a split without these warnings "
                        "may exist; the tool did not find one and cannot tell")
     params = {"gap": gap, "edge": edge, "min_neck": min_neck, "res": res,
-              "include_smd": include_smd, "plain": plain, "smooth": smooth}
+              "include_smd": include_smd, "plain": plain, "smooth": smooth, "clear": used}
     checked = None
     if currents:
         um = copper_um or copper_thickness(board, layer) or 35.0
         checked = check_currents(regions, seeds, currents, log, holes, gap, copper_um=um,
-                                 temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"))
+                                 temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"), clear=clear)
         ok = ok and all(c["ok"] for c in checked.values())
         params.update(copper_um=um, temp_rise=temp_rise)
-    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked, impossible)
+    return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked, impossible,
+                  {n: round(a, 2) for n, a in info.get("left_out", {}).items()})
 
 
 def process(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, keep_old=False, progress=None, smooth=True,
-            keepouts=False, currents=None, copper_um=None, temp_rise=10.0, retry=True) -> Result:
+            keepouts=False, currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None,
+            rules=None) -> Result:
     """Full pipeline on board text: compute() + write the zones into the text."""
     r = compute(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, progress, smooth,
-                keepouts, currents, copper_um, temp_rise, retry)
+                keepouts, currents, copper_um, temp_rise, retry, clear, rules)
     if not keep_old:
         text, n_old = strip_old_zones(text, layer, set(nets))
         if n_old:
             r.log.append(f"removed {n_old} existing zone(s) of these nets on {layer}")
-    r.board_text = insert_zones(text, r.regions, layer, net_table(parse_sexpr(text)), gap)
+    r.board_text = insert_zones(text, r.regions, layer, net_table(parse_sexpr(text)), gap, r.params["clear"])
     return r
 
 
@@ -1490,9 +1779,12 @@ def summary(result: Result) -> dict:
         "warnings": [line[1:].strip() for line in result.log if line.startswith("!")],
         "log": list(result.log),
         # only when asked for, so the default output stays as before
+        **({"clearance": result.params["clear"]} if result.params.get("clear") is not None
+           and abs(result.params["clear"] - result.params["gap"] / 2) > 1e-9 else {}),
         **({"keepouts": len(result.keepouts)} if result.keepouts is not None else {}),
         **({"currents": result.currents} if result.currents is not None else {}),
         **({"impossible": result.impossible} if result.impossible else {}),
+        **({"left_out_mm2": result.left_out} if result.left_out else {}),
     }
 
 
@@ -1558,10 +1850,29 @@ def _pattern_match(pattern, name) -> bool:
         return False
 
 
+def _net_classes(ns, net):
+    """Names of the net classes of `net` in a project's net_settings."""
+    if not net:
+        return ["Default"]
+    names = (ns.get("netclass_assignments") or {}).get(net) or []
+    names = [names] if isinstance(names, str) else list(names)
+    names += [p.get("netclass") for p in ns.get("netclass_patterns") or []
+              if p.get("pattern") and _pattern_match(p["pattern"], net)]
+    names += [c.get("name") for c in ns.get("classes") or [] if net in (c.get("nets") or [])]  # KiCad 6
+    return list(dict.fromkeys(c for c in names if c)) or ["Default"]
+
+
+def _class_clearance(ns, name):
+    classes = {c.get("name"): c for c in ns.get("classes") or []}
+    value = (classes.get(name) or {}).get("clearance")
+    return (classes.get("Default") or {}).get("clearance") if value is None else value
+
+
 def design_rules(board_path, nets) -> dict | None:
     """Clearances from the board's project file (<board>.kicad_pro), or None if
     there is none. Returns {"file", "gap", "edge", "classes": {net: [class]},
-    "notes": [...]}:
+    "notes": [...]} and what rule_clearance() needs to find the clearance of
+    any other net:
 
       gap   the largest clearance that applies between copper of two of `nets`:
             their net classes' clearances and the board's minimum clearance
@@ -1576,24 +1887,9 @@ def design_rules(board_path, nets) -> dict | None:
         return None
     data = json.load(open(stem + ".kicad_pro", encoding="utf-8"))
     ns = data.get("net_settings") or {}
-    classes = {c.get("name"): c for c in ns.get("classes") or []}
-    assigned = ns.get("netclass_assignments") or {}
-    patterns = ns.get("netclass_patterns") or []
-    of = {}
-    for n in nets:
-        names = assigned.get(n) or []
-        names = [names] if isinstance(names, str) else list(names)
-        names += [p.get("netclass") for p in patterns
-                  if p.get("pattern") and _pattern_match(p["pattern"], n)]
-        names += [c for c, v in classes.items() if n in (v.get("nets") or [])]  # KiCad 6
-        of[n] = list(dict.fromkeys(c for c in names if c)) or ["Default"]
-
-    def clearance(name):
-        value = (classes.get(name) or {}).get("clearance")
-        return (classes.get("Default") or {}).get("clearance") if value is None else value
-
+    of = {n: _net_classes(ns, n) for n in nets}
     rules = ((data.get("board") or {}).get("design_settings") or {}).get("rules") or {}
-    values = [clearance(c) for cs in of.values() for c in cs] + [rules.get("min_clearance")]
+    values = [_class_clearance(ns, c) for cs in of.values() for c in cs] + [rules.get("min_clearance")]
     values = [float(v) for v in values if v is not None and float(v) > 0]  # 0 = not set
     edge = rules.get("min_copper_edge_clearance")
     notes = []
@@ -1601,7 +1897,32 @@ def design_rules(board_path, nets) -> dict | None:
         notes.append(f"custom rules in {os.path.basename(stem)}.kicad_dru are not read; "
                      "check the gap against them")
     return {"file": stem + ".kicad_pro", "gap": round(max(values), 4) if values else None,
-            "edge": None if edge is None else float(edge), "classes": of, "notes": notes}
+            "edge": None if edge is None else float(edge), "classes": of, "notes": notes,
+            "net_settings": ns, "min_clearance": rules.get("min_clearance")}
+
+
+def rule_clearance(rules, net) -> float:
+    """The clearance the design rules ask for around copper of `net` (None:
+    copper without a net): the largest of its net classes' clearances and the
+    board's minimum clearance, 0 if none is set. `rules` is what
+    design_rules() returned."""
+    ns = rules.get("net_settings") or {}
+    values = [_class_clearance(ns, c) for c in _net_classes(ns, net)] + [rules.get("min_clearance")]
+    return max([float(v) for v in values if v is not None and float(v) > 0], default=0.0)
+
+
+def _at_clearance(holes, rules, clear):
+    """`holes` as a zone fill sees them that asks for `clear` to other nets.
+    KiCad keeps the larger of that and the clearance of the other item's net
+    class, so a pad or via whose class asks for more is kept clear by more
+    (Hole.more)."""
+    if not rules:
+        return holes
+    more = {}
+    for h in holes:
+        if h.net not in more:
+            more[h.net] = max(0.0, round(rule_clearance(rules, h.net) - clear, 6))
+    return [replace(h, more=more[h.net]) if more[h.net] != h.more else h for h in holes]
 
 
 def apply_rules(rules, gap=None, edge=None, default_gap=0.5, default_edge=0.5):
@@ -1643,6 +1964,8 @@ def report_html(result: Result, board_path=None, files=None, extra_log=()) -> st
     settings = [("Board", board_path or "-"), ("Layer", result.layer),
                 ("Nets", ", ".join(s["nets"])),
                 ("Gap between zones", f"{p.get('gap', '-')} mm"),
+                ("Clearance to other nets' pads", f"{p.get('clear', '-'):g} mm"
+                 if isinstance(p.get("clear"), float) else "-"),
                 ("Clearance to edge", f"{p.get('edge', '-')} mm"),
                 ("Warn below width", f"{p.get('min_neck', '-')} mm"),
                 ("Grid resolution", f"{p.get('res', '-')} mm"),
@@ -1786,6 +2109,9 @@ def main(argv=None):
     ap.add_argument("--rules", action="store_true",
                     help="take gap and edge clearance from the board's design rules (.kicad_pro); "
                          "--gap/--edge then act as minimums")
+    ap.add_argument("--no-rules", action="store_true",
+                    help="do not read the board's design rules at all (by default the clearance to other "
+                         "nets' pads and vias follows them: see the README)")
     ap.add_argument("--keepouts", action="store_true",
                     help="leave the layer's keepout areas (no copper pour) free")
     ap.add_argument("--current", nargs="+", metavar="NET=AMPS",
@@ -1802,6 +2128,8 @@ def main(argv=None):
                     help="print one JSON object instead of text (same files and exit codes)")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
+    if a.rules and a.no_rules:
+        ap.error("--rules and --no-rules exclude each other")
     if a.json:
         return _main_json(ap, a)
 
@@ -1813,12 +2141,12 @@ def main(argv=None):
         return 0
     if not a.nets:
         ap.error("--nets is required (use --list-nets to see candidates)")
-    gap, edge, notes = _gap_edge(a)
+    gap, edge, notes, rules = _gap_edge(a)
     try:
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
                     currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
-                    retry=not a.no_retry,
+                    retry=not a.no_retry, rules=rules,
                     progress=lambda i, n: print(f"  routing order {i + 1}/{n}", end="\r", file=sys.stderr))
     except ValueError as e:
         sys.exit(f"error: {e}")
@@ -1836,12 +2164,22 @@ def main(argv=None):
     return 0 if r.ok else 1
 
 
+def read_rules(board_path, nets):
+    """design_rules(), or None if the project file cannot be read."""
+    try:
+        return design_rules(board_path, nets)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
 def _gap_edge(a):
-    """gap, edge and log lines for the CLI: the options, or with --rules the
-    board's design rules (an explicit --gap/--edge is then a minimum)."""
+    """gap, edge, log lines and the design rules for the CLI. The rules are
+    read unless --no-rules is given; gap and edge come from them only with
+    --rules (an explicit --gap/--edge is then a minimum)."""
+    rules = None if a.no_rules else read_rules(a.board, a.nets)
     if not a.rules:
-        return (0.5 if a.gap is None else a.gap), (0.5 if a.edge is None else a.edge), []
-    return apply_rules(design_rules(a.board, a.nets), a.gap, a.edge)
+        return (0.5 if a.gap is None else a.gap), (0.5 if a.edge is None else a.edge), [], rules
+    return (*apply_rules(rules, a.gap, a.edge), rules)
 
 
 def _main_json(ap, a):
@@ -1858,12 +2196,12 @@ def _main_json(ap, a):
         return 0
     if not a.nets:
         ap.error("--nets is required (use --list-nets to see candidates)")
-    gap, edge, notes = _gap_edge(a)
+    gap, edge, notes, rules = _gap_edge(a)
     try:
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
                     currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
-                    retry=not a.no_retry)
+                    retry=not a.no_retry, rules=rules)
     except ValueError as e:
         _print_json({"ok": False, "error": str(e)})
         return 1

@@ -58,6 +58,7 @@ td:first-child { white-space: nowrap; }
 .ui td:first-child { font-family: inherit; font-size: inherit; font-weight: 600; }
 .results td:first-child { font-family: inherit; font-size: inherit; white-space: normal; width: 46%; }
 .results td:nth-child(2) { white-space: nowrap; }
+.msgs td:first-child { white-space: normal; width: 40%; }
 
 .crumb { font-size: 0.9em; color: #666; }
 .crumb a { color: #666; }
@@ -106,6 +107,7 @@ h1[id], h2[id], h3[id] { scroll-margin-top: 3.8em; }
   tr { padding: 0.55em 0; border-bottom: 1px solid #e5e5e5; }
   td { border: 0; padding: 0.1em 0; }
   td:first-child { white-space: normal; font-weight: 600; }
+  .results td:first-child, .msgs td:first-child { width: auto; }
   .cols3 td:nth-child(2)::before { content: "Default: "; color: #777; }
   .cols3 td:nth-child(2) { color: #555; font-size: 0.93em; }
 }
@@ -222,7 +224,7 @@ footer a { color: #666; }
 </table>
 
 <h3 id="warnings">What the warnings mean</h3>
-<table>
+<table class="msgs">
   <thead><tr><th>Message</th><th>What to do</th></tr></thead>
   <tbody>
     <tr><td>via … is trapped by other nets</td><td>The via is enclosed by other supplies, so no continuous zone can reach it. Move it to the suggested position, or add a short fanout track.</td></tr>
@@ -234,7 +236,10 @@ footer a { color: #666; }
     <tr><td>… A needs … mm, but between its vias the zone narrows to about … mm</td><td>With currents given: the zone is thinner than that current asks for. Move vias to give it room, or accept it for a short peak. Check the copper thickness: inner layers are often 17.5 µm.</td></tr>
     <tr><td>zones grown width first (…), or: paths routed again with a wider berth (…)</td><td>Not a warning. The first split had warnings, the tool tried again by itself, and this split is the better one. Any warnings still listed are the ones that remain.</td></tr>
     <tr><td>paths routed in another order of the nets (…)</td><td>Not a warning. The split still had warnings after the attempts above, and another routing order of the nets gave a better one.</td></tr>
-    <tr><td>no split can join the via/pad at … with copper … mm wide: … only … mm fits, narrowest near …</td><td>Not the tool's failure, but the board's: this net cannot be joined at the minimum width even if it had the whole layer to itself, so no other split can do it either. Move the via towards open space, or accept the neck. The width given is what fits with the gap in use (half of it is kept clear around other nets' pads and vias); a smaller gap leaves more.</td></tr>
+    <tr><td>paths settled among the nets (…)</td><td>Not a warning. The last attempt, in which no net is routed first, gave a better split.</td></tr>
+    <tr><td>copper that hangs on a neck and holds no via of its net is left out: …</td><td>Not a warning. A pocket of copper behind a neck held no via, so it was cut out of the zone and that neck is gone. The area stays empty; you see it in the preview.</td></tr>
+    <tr><td>clearance to other nets' pads and vias as in the design rules: … mm instead of … mm</td><td>Not a warning. The split had warnings with the usual clearance of half the gap, your design rules allow less, and with that the same zones check out better. The zones are written with the clearance of the rules.</td></tr>
+    <tr><td>no split can join the via/pad at … with copper … mm wide: … only … mm fits, narrowest near …</td><td>Not the tool's failure, but the board's: this net cannot be joined at the minimum width even if it had the whole layer to itself, so no other split can do it either. Move the via towards open space, or accept the neck. The width given is what fits with the clearance named in the message; the message also says whether your design rules allow less.</td></tr>
     <tr><td>each net alone can be joined at … mm, so a split without these warnings may exist</td><td>Nothing proves the board impossible. A finer grid (0.3&nbsp;mm) or moving a via may help.</td></tr>
     <tr><td>via/pad … lies in a keepout area</td><td>With keepouts on: a via of the net sits where copper pours are not allowed. Move it, or check the keepout's layers.</td></tr>
   </tbody>
@@ -268,6 +273,7 @@ kicad-splitplane board.kicad_pcb --layer In2.Cu --nets 5V 3.3V VBUS</code></pre>
     <tr><td>--plain</td><td>off</td><td>Skip connecting the vias (faster, may create islands)</td></tr>
     <tr><td>--keep-old</td><td>off</td><td>Keep existing zones of these nets on the layer</td></tr>
     <tr><td>--rules</td><td>off</td><td>Gap and edge clearance from the board's design rules; <code>--gap</code>/<code>--edge</code> then act as minimums</td></tr>
+    <tr><td>--no-rules</td><td>off</td><td>Do not read the design rules at all. By default they are read for the clearance to other nets' pads and vias (see <a href="#extras">below</a>)</td></tr>
     <tr><td>--keepouts</td><td>off</td><td>Leave the layer's keepout areas free</td></tr>
     <tr><td>--report [file]</td><td>off</td><td>Also write an HTML report (default <code>board_splitplane_report.html</code>)</td></tr>
     <tr><td>--current NET=AMPS …</td><td>off</td><td>Also check that these zones are wide enough for their current, e.g. <code>--current +5V=3 +3V3=1.5</code></td></tr>
@@ -279,9 +285,10 @@ kicad-splitplane board.kicad_pcb --layer In2.Cu --nets 5V 3.3V VBUS</code></pre>
 </table>
 
 <h3 id="extras">Design rules, keepout areas and report</h3>
-<p>Three optional settings, all off by default (without them nothing changes):</p>
+<p>The clearance to other nets' pads and vias follows your design rules by itself. KiCad fills a zone with the larger of two clearances: the one the zone asks for and the one of the net classes. The tool writes its zones with half the gap (0.25&nbsp;mm by default) and reads the saved project file (<code>board.kicad_pro</code>) for the rest. The zones never ask for less than KiCad will keep, also around pads of a net class with a larger clearance. And if the split has warnings although your rules allow less than half the gap, the same zones are checked with the clearance of the rules and written with it if that is better. A split without warnings is not touched. <code>--no-rules</code> switches this off.</p>
+<p>Three more settings are optional and off by default:</p>
 <ul>
-  <li><strong>Design rules</strong> (<code>--rules</code>, or <em>Gap and edge from design rules</em> in the dialog). The gap between zones becomes the largest clearance that applies to the chosen nets: their net classes in Board Setup and the board's minimum clearance. The edge clearance becomes the board's copper-to-edge clearance. The values are read from the saved project file (<code>board.kicad_pro</code>) and printed in the log. Custom rules (<code>.kicad_dru</code>) are not read; the log says so if the board has any.</li>
+  <li><strong>Gap and edge from the design rules</strong> (<code>--rules</code>, or <em>Gap and edge from design rules</em> in the dialog). The gap between zones becomes the largest clearance that applies to the chosen nets: their net classes in Board Setup and the board's minimum clearance. The edge clearance becomes the board's copper-to-edge clearance. The values are printed in the log. This brings the zones as close together as the rules allow and changes every zone, which is why it is not the default. Custom rules (<code>.kicad_dru</code>) are not read; the log says so if the board has any.</li>
   <li><strong>Keepout areas</strong> (<code>--keepouts</code>). Rule areas that forbid copper pours on the layer, e.g. under an antenna or around a mounting hole, on the board or inside footprints, are left free and the zones are planned around them. Without it the zones run through them and KiCad cuts them there when filling. If a keepout crosses a zone, part of the net can lose its connection. In the example below, KiCad's fill leaves 5 of the 12 +5V vias unconnected without the option, and none with it.</li>
   <li><strong>Report</strong> (<code>--report</code>). One HTML page with the preview, the zones per net, the warnings, the settings used and the log. Print it from the browser to get a PDF.</li>
 </ul>
@@ -331,7 +338,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
   <li><strong>Connect each net.</strong> The vias of each net are joined by a tree of 45° paths that keep away from other nets, never squeeze between pins where no copper fits, and avoid narrow passages. All orders of the nets are tried and the best one wins.</li>
   <li><strong>Split.</strong> Every pad keeps a ring of its own net. The rest of the layer goes to the nearest path, measured around obstacles. A region grown from one connected path is itself connected, so every net starts out as one piece.</li>
   <li><strong>Clean up and check.</strong> The borders are pulled back to leave the gap and straightened into 0°/45°/90° segments, but only where that does not cut a pad or create a neck. In a tight spot this can still leave a zone too thin or cut it in two, so finally the tool estimates what KiCad will actually fill and reports anything that would not work.</li>
-  <li><strong>Try again, only if there are warnings.</strong> The zones are grown a second time, width first: every net first keeps a corridor around its paths that is wide enough for the minimum width, and only the rest is shared halfway. If warnings remain, the paths are routed again, away from passages that are too narrow for a full zone, and the zones grown the same way. If that is still not enough, up to three other orders of the nets are tried. An attempt is kept only if it leaves fewer vias cut off or fewer warnings; a split without warnings is never touched.</li>
+  <li><strong>Try again, only if there are warnings.</strong> The zones are grown a second time, width first: every net first keeps a corridor around its paths that is wide enough for the minimum width, and only the rest is shared halfway. If warnings remain, the paths are routed again, away from passages that are too narrow for a full zone, and the zones grown the same way. If that is still not enough, up to three other orders of the nets are tried. Then dead ends are left out: a neck often leads only to a pocket of copper that holds no via of its net, behind a row of pins for example. Such copper carries no current, so it is cut out of the zone. Last, the nets settle their paths among themselves: every net is first routed as if it were alone, and then, round after round, each net pays for every spot near another net's path, a price that rises where nets keep meeting, so a net that has another way takes it. An attempt is kept only if it leaves fewer vias cut off or fewer warnings; a split without warnings is never touched.</li>
   <li><strong>Is it the board? Only if warnings remain.</strong> For every net with a warning the tool tests whether that net could be joined at the minimum width at all, if it had the whole layer to itself. If not, no split can do it, and the log says so, with the width that does fit and the place where it gets too narrow. In general this question has no fast answer (see <a href="#open">Open problem</a>); this is the one case where it is easy.</li>
 </ol>
 <figure>
@@ -357,26 +364,26 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 </ul>
 
 <h3>How well the tool does today</h3>
-<p>Version 0.9.0 with the default settings (minimum width 1&nbsp;mm, gap 0.5&nbsp;mm). "Solved" means that the tool's own check passes without a warning. In brackets: version 0.6.0, before the measurements below led to changes.</p>
+<p>Version 0.10.0 with the default settings (minimum width 1&nbsp;mm, gap 0.5&nbsp;mm). "Solved" means that the tool's own check passes without a warning. In brackets: version 0.6.0, before the measurements below led to changes.</p>
 <table class="results">
   <thead><tr><th>Test boards</th><th>Boards</th><th>Solved</th></tr></thead>
   <tbody>
     <tr><td>A split exists, room about 3× the minimum width</td><td>1,800 boards</td><td>99.8% solved (0.6.0: 97.9%)</td></tr>
     <tr><td>A split exists, room only 2× the minimum width</td><td>1,800 boards</td><td>94.1% solved (0.6.0: 73.0%)</td></tr>
-    <tr><td>A split exists, partial walls of other nets' vias</td><td>1,600 boards</td><td>96.8% solved (0.6.0: 93.3%)</td></tr>
-    <tr><td>A split exists, streets with room for one zone each (the boards of the hardness proof, new in 0.9.0)</td><td>1,560 boards</td><td>96.9% solved; 100% with 2 nets, 91% with 6</td></tr>
-    <tr><td>Random, each net's vias in clusters (unknown whether a split exists)</td><td>1,500 boards</td><td>68% solved (0.6.0: 47%); 99% with 2 nets, 32% with 6</td></tr>
-    <tr><td>Random, all nets mixed (unknown whether a split exists)</td><td>1,500 boards</td><td>40% solved (0.6.0: 26%)</td></tr>
-    <tr><td>Real open-source boards from GitHub</td><td>122 boards</td><td>18% pass without a warning; 96% of all supply vias are joined to their net's zone, and every via on 83 boards. On 22 boards the tool proves that some net cannot be joined at 1&nbsp;mm by any split</td></tr>
+    <tr><td>A split exists, partial walls of other nets' vias</td><td>1,600 boards</td><td>98.5% solved (0.6.0: 93.3%)</td></tr>
+    <tr><td>A split exists, streets with room for one zone each (the boards of the hardness proof)</td><td>1,560 boards</td><td>99.2% solved; 100% with 2 nets, 99% with 6</td></tr>
+    <tr><td>Random, each net's vias in clusters (unknown whether a split exists)</td><td>1,500 boards</td><td>72% solved (0.6.0: 47%); 99% with 2 nets, 39% with 6</td></tr>
+    <tr><td>Random, all nets mixed (unknown whether a split exists)</td><td>1,500 boards</td><td>46% solved (0.6.0: 26%)</td></tr>
+    <tr><td>Real open-source boards from GitHub</td><td>122 boards</td><td>31% pass without a warning; 96% of all supply vias are joined to their net's zone, and every via on 83 boards. On 19 boards the tool proves that some net cannot be joined at 1&nbsp;mm by any split</td></tr>
   </tbody>
 </table>
-<p>On the 5,200 boards where a split provably exists, version 0.6.0 never failed to connect the vias. Every failure came from the step after that: the border between two zones was put halfway between a net's path and its neighbour, and in a tight passage halfway leaves a zone thinner than the minimum width, or cuts it. Since 0.8.0 the tool tries again when a split has warnings: each net first keeps a corridor of the minimum width around its paths (an idea from <a href="https://doi.org/10.1109/TCAD.2025.3577971">Liang et al. 2026</a>), and if that is not enough, the paths are routed again around passages that are too narrow for a full zone. That solves seven in ten of the boards that failed before. Since 0.9.0 the tool also tries up to three other routing orders of the nets; that solves 20 of the 181 boards that were left. A split without warnings is never touched.</p>
-<p>Where the tool still struggles is on boards whose nets are mixed, like the one below, and on real boards. In general a failure says nothing about the board: the tool cannot tell whether a split exists that it did not find, or whether there is none, and no fast method can (see <a href="#open">Open problem</a>). Since 0.9.0 it can tell in one case: when a net does not fit even with the whole layer to itself, the log says that no split can join it, with the width that does fit and the place where it gets too narrow. That is the case on 22 of the 100 real boards that have warnings: there the default gap and minimum width ask for more than the board has room for.</p>
+<p>On the 5,200 boards where a split provably exists, version 0.6.0 never failed to connect the vias. Every failure came from the step after that: the border between two zones was put halfway between a net's path and its neighbour, and in a tight passage halfway leaves a zone thinner than the minimum width, or cuts it. Since 0.8.0 the tool tries again when a split has warnings: each net first keeps a corridor of the minimum width around its paths (an idea from <a href="https://doi.org/10.1109/TCAD.2025.3577971">Liang et al. 2026</a>), and if that is not enough, the paths are routed again around passages that are too narrow for a full zone. That solves seven in ten of the boards that failed before. Since 0.9.0 the tool also tries up to three other routing orders of the nets; that solves 20 of the 181 boards that were left. Since 0.10.0 copper that hangs on a neck and holds no via of its net is left out of the zone: such a dead end joins nothing, and the split is valid without it. That solves 63 of the 99 walled and street boards that were left. In a last attempt the nets settle their paths among themselves instead of being routed one after the other (negotiated routing, after <a href="https://doi.org/10.1145/201310.201328">McMurchie and Ebeling 1995</a>); that solves 150 of the 1,380 random boards that were left. A split without warnings is never touched.</p>
+<p>Where the tool still struggles is on boards whose nets are mixed, like the one below, and on real boards. In general a failure says nothing about the board: the tool cannot tell whether a split exists that it did not find, or whether there is none, and no fast method can (see <a href="#open">Open problem</a>). Since 0.9.0 it can tell in one case: when a net does not fit even with the whole layer to itself, the log says that no split can join it, with the width that does fit and the place where it gets too narrow. That is the case on 19 of the 84 real boards that have warnings: there the default gap and minimum width ask for more than the board has room for.</p>
 <figure>
   <img src="img/open-problem.png" width="1560" height="598" alt="Left: a board outline with 30 vias of three supplies, the vias of the three nets partly mixed, and the question whether a split at 1 mm exists. Right: the result of kicad-splitplane on that board, three zones, with one via of V3 cut off inside the zone of V2, marked by a red circle.">
   <figcaption>A board the tool does not solve: one V3 via ends up cut off among V2 vias. Each net on its own can be joined at the full width of 1&nbsp;mm; with a finer grid the tool joins that via too, but only through a strip thinner than that. Whether all three nets fit at full width at once is not known.</figcaption>
 </figure>
-<p>On real boards the strict goal is rarely met, by anyone. On 45 boards whose designer had split the same layer by hand, the tool joins 94% of the supply vias to their net's zone and the hand-drawn copper 84%, but the hand-drawn copper has fewer thin spots, and only 3 of the hand-made splits pass the strict check (the tool: 5). Designers join most vias through the plane and connect the rest elsewhere. That speaks for the optimisation version of the problem.</p>
+<p>On real boards the strict goal is rarely met, by anyone. On 45 boards whose designer had split the same layer by hand, the tool joins 95% of the supply vias to their net's zone and the hand-drawn copper 84%. 10 of the tool's splits pass the strict check and 3 of the hand-made ones. Designers join most vias through the plane and connect the rest elsewhere. That speaks for the optimisation version of the problem.</p>
 
 <h3>Open questions</h3>
 <ol>
@@ -396,7 +403,7 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 <h3>Which KiCad versions does it work with? Do I need KiCad installed?</h3>
 <p>The plugin needs KiCad 9 or newer (it uses the KiCad API) and is installed from KiCad's Plugin and Content Manager. The command-line tool and the Python library read <code>.kicad_pcb</code> files from KiCad 7 to 10 and don't need KiCad at all.</p>
 <h3>Does it follow my design rules and keepout areas?</h3>
-<p>Optionally: with <code>--rules</code> the gap between zones comes from the board's net class clearances, with <code>--keepouts</code> the zones are planned around keepout areas. Both are checkboxes in the plugin dialog. See <a href="#extras">Design rules, keepout areas and report</a>.</p>
+<p>The clearance to other nets' pads and vias follows your net classes by itself. Optionally, with <code>--rules</code> the gap between zones comes from them too, and with <code>--keepouts</code> the zones are planned around keepout areas. Both are checkboxes in the plugin dialog. See <a href="#extras">Design rules, keepout areas and report</a>.</p>
 <h3>Can AI assistants use it?</h3>
 <p>Yes. It includes an MCP server (<code>uvx kicad-splitplane-mcp</code>), so assistants such as Claude, Cursor or VS Code can list a board's supply nets and split the plane; see <a href="#agents">Use with AI agents</a>.</p>
 <h3>Does it check current-carrying capacity?</h3>
@@ -409,11 +416,12 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
   <li>If the zones look awkward, move the vias: keep each net's vias together and use short fanout tracks.</li>
   <li>Don't route signals on the neighbouring layer across the gaps between zones. The split plane is their return path.</li>
   <li>Smaller zones get higher priority, so an island inside a bigger zone still fills correctly. Check the order in KiCad's Zone Manager.</li>
-  <li>The plugin needs KiCad 9 or newer. The command line works with files from KiCad 7 to 10. Arcs in the board outline are approximated.</li>
+  <li>The plugin needs KiCad 9 or newer. The command line works with files from KiCad 7 to 10. A file last saved by KiCad 5 or older has to be opened and saved in a current KiCad first, because its through-hole pads are not read. Arcs in the board outline are approximated.</li>
 </ul>
 
 <h2 id="changes">Changes</h2>
 <ul>
+  <li><strong>0.10.0</strong>: three more steps when warnings remain, and a faster check. Copper that hangs on a neck and holds no via of its net is left out of the zone, so a dead end no longer counts as a neck. In a last attempt the nets settle their paths among themselves instead of being routed one after the other. And the clearance to other nets' pads and vias follows the design rules in the board's project file by itself: never less than KiCad keeps, and the clearance of the rules where that removes warnings (<code>--no-rules</code> switches it off). 38 of the 122 real test boards now pass without a warning instead of 22, the walled and street test boards go from 97% to 98.5% and 99%, the random ones from 68% to 72% and from 40% to 46%, and no board gets worse. A split without warnings comes out exactly as before. The check itself got faster, so boards with warnings take about as long in total as with 0.9.0 despite the extra steps (a single board between half and three times as long). Until 0.9.0, <code>--rules</code> made the check use half of the rule's clearance, which is less than KiCad keeps; that is corrected.</li>
   <li><strong>0.9.0</strong>: when warnings remain, the tool now tests whether it is the board: could each net with a warning be joined at the minimum width at all, if it had the whole layer to itself? If not, the log says that no split can do it, with the width that does fit and the place where it gets too narrow. That is the case on 22 of the 100 real test boards with warnings. Before giving up, the tool also tries up to three other routing orders of the nets: three more real boards pass without a warning, the random test boards go from 62% to 68% and from 37% to 40% solved, and no board gets worse. A split without warnings comes out exactly as before; a board with warnings takes about twice as long again (<code>--no-retry</code> switches the extra attempts off). The benchmark has a new family, the street boards of the <a href="#open">hardness proof</a>.</li>
   <li><strong>0.8.0</strong>: when a split has warnings, the tool now tries again by itself: the zones are grown width first, and if needed the paths are routed again around passages that are too narrow. Of the test boards that have a valid split, 97% are now solved instead of 88%, and on real boards more vias end up joined to their zone. A split without warnings comes out exactly as before; a board with warnings takes about twice as long. <code>--no-retry</code> switches it off.</li>
   <li><strong>0.7.0</strong>: an optional check of current capacity: give the current per net (<code>--current +5V=3</code>, or the Currents field in the plugin) and the tool tells you whether each zone is wide enough for it; the zones themselves are unchanged. Board outlines with gaps between line ends, older arcs, circles, curves or drawn inside a footprint are now read. No more error when straightening the borders fails on a hard board; the tool reports the trapped vias and necks instead. A benchmark and a write-up of the <a href="#open">open problem</a> behind the tool.</li>

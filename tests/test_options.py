@@ -153,7 +153,115 @@ def test_cli_rules_json(tmp_path):
     assert code == 0 and d["gap"] == 0.8 and d["edge"] == 0.3
     assert d["log"][0].startswith("design rules: gap 0.8 mm")
     zones = [z for z in sp.children(sp.parse_sexpr(open(d["files"]["board"]).read()), "zone")]
-    assert all(sp.child(sp.child(z, "connect_pads"), "clearance")[1] == "0.400" for z in zones)
+    # KiCad fills with the larger of the zone's and the net class's clearance: the zones ask for the 0.8 mm
+    assert all(sp.child(sp.child(z, "connect_pads"), "clearance")[1] == "0.800" for z in zones)
+
+
+# --- the clearance to other nets' pads follows the design rules ---------------------
+
+def _wall():
+    """+5V left and right of a column of GND vias that is closed (1.2 mm
+    apart) but for one opening of 1.8 mm: there 1.2 mm is free, so 0.7 mm of
+    copper with 0.25 mm of clearance and 1.0 mm with 0.1 mm."""
+    vias = [(5, 10.25, "+5V"), (25, 10.25, "+5V"), (5, 3, "+3V3"), (10, 3, "+3V3")]
+    vias += [(15, round(y, 2), "GND") for i in range(8) for y in (9.35 - 1.2 * i, 11.15 + 1.2 * i) if 0.8 < y < 19.6]
+    return ('(kicad_pcb (version 20240108) (generator "test")\n'
+            '(layers (0 "F.Cu" signal) (1 "In1.Cu" power) (2 "In2.Cu" power) (31 "B.Cu" signal) (44 "Edge.Cuts" user))\n'
+            '(gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))\n'
+            + "".join(f'(via (at {x} {y}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "{n}"))\n'
+                      for x, y, n in vias) + ")\n")
+
+
+def _rules(default, **classes):
+    ns = {"classes": [{"name": "Default", "clearance": default}]
+          + [{"name": k, "clearance": v, "nets": [k]} for k, v in classes.items()]}
+    return {"gap": default, "edge": None, "classes": {}, "notes": [], "net_settings": ns, "min_clearance": None}
+
+
+def test_rule_clearance_of_any_net():
+    rules = _rules(0.2, GND=0.6)
+    assert sp.rule_clearance(rules, "GND") == 0.6 and sp.rule_clearance(rules, "+5V") == 0.2
+    assert sp.rule_clearance(rules, None) == 0.2                      # copper without a net: the default class
+    assert sp.rule_clearance({**rules, "min_clearance": 0.3}, "+5V") == 0.3
+
+
+def test_without_rules_the_zones_ask_for_half_the_gap():
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"])
+    assert not r.ok and r.params["clear"] == 0.25 and "clearance" not in sp.summary(r)
+    assert any(line.startswith("! +5V: has a neck") for line in r.log)
+    assert any("no split can join" in line and "use a smaller gap if the design rules allow" in line for line in r.log)
+
+
+def test_clearance_of_the_rules_if_that_is_better():
+    # the rules allow 0.1 mm: the same zones, filled with it, have no neck
+    r = sp.process(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.1))
+    assert r.ok and r.params["clear"] == 0.1 and sp.summary(r)["clearance"] == 0.1
+    assert sum("as in the design rules: 0.1 mm instead of 0.25 mm (1 warning(s) with 0.25 mm)" in line
+               for line in r.log) == 1
+    zones = [z for z in sp.children(sp.parse_sexpr(r.board_text), "zone")]
+    assert zones and all(sp.child(sp.child(z, "connect_pads"), "clearance")[1] == "0.100" for z in zones)
+    # the zones are those of the split without the rules, but for a pocket of copper between the
+    # last via of the column and the board edge, which hangs on a neck and holds no via
+    plain = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"])
+    assert r.regions["+3V3"].equals(plain.regions["+3V3"])
+    assert r.regions["+5V"].difference(plain.regions["+5V"]).area < 1e-6
+    assert list(r.left_out) == ["+5V"] and 0.5 < r.left_out["+5V"] < 3 and sp.summary(r)["left_out_mm2"] == r.left_out
+    assert r.left_out["+5V"] <= plain.regions["+5V"].area - r.regions["+5V"].area < 6     # the pocket and its neck
+    assert any(line.startswith("copper that hangs on a neck and holds no via of its net is left out: +5V")
+               for line in r.log)
+    # not with retry=False; the message then names what the rules allow
+    off = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.1), retry=False)
+    assert not off.ok and off.params["clear"] == 0.25
+    assert any("or use less clearance (the design rules allow 0.1 mm)" in line for line in off.log)
+
+
+def test_a_split_without_warnings_is_not_touched_by_the_rules():
+    text = open(DEMO, encoding="utf-8").read()
+    a, b = sp.compute(text, "In2.Cu", NETS), sp.compute(text, "In2.Cu", NETS, rules=_rules(0.1))
+    assert a.ok and a.log == b.log and a.params == b.params and not b.left_out
+    assert all(a.regions[n].equals(b.regions[n]) for n in a.regions)
+
+
+def test_dead_ends_are_left_out_only_if_that_is_better(monkeypatch):
+    # a real neck stays a warning: both sides of the opening hold a via of +5V
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"])
+    assert not r.ok and not r.left_out and "left_out_mm2" not in sp.summary(r)
+    # with the switch off, the pocket stays and so does its neck
+    monkeypatch.setattr(sp, "DEAD_ENDS", False)
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.1))
+    assert not r.ok and not r.left_out and r.params["clear"] == 0.25
+
+
+def test_never_less_clearance_than_kicad_fills_with():
+    # the nets' own class asks for more than half the gap: the zones ask for it too
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.4))
+    assert r.params["clear"] == 0.4 and r.log[1].startswith("design rules: the nets' clearance is 0.4 mm")
+    # the class of the other net asks for more: its vias are kept clear by that much
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.2, GND=0.6))
+    assert not r.ok
+    clear = r.params["clear"]                             # 0.25, or the 0.2 of the rules if that was better
+    assert {round(h.more + clear, 6) for h in r.holes if h.net == "GND"} == {0.6}
+    assert all(h.more == 0 for h in r.holes if h.net != "GND")
+    assert any("16 pad(s)/via(s) of net classes that ask for more clearance are kept clear by up to 0.6 mm" in line
+               for line in r.log)
+    far = sp.simulate_fill(r.regions["+5V"], "+5V", r.holes, clear)
+    assert far and all(piece.distance(Point(15, 9.35)) >= 0.3 + 0.6 - 1e-6 for piece in far)
+
+
+def test_cli_reads_the_rules_by_default(tmp_path):
+    board = tmp_path / "b.kicad_pcb"
+    board.write_text(_wall())
+    (tmp_path / "b.kicad_pro").write_text(json.dumps({"net_settings": {"classes": [{"name": "Default", "clearance": 0.1}]}}))
+    code, out, _ = _cli(str(board), "--nets", "+5V", "+3V3", "--json")
+    d = json.loads(out)
+    assert code == 0 and d["ok"] and d["clearance"] == 0.1 and "gap" not in d
+    code, out, _ = _cli(str(board), "--nets", "+5V", "+3V3", "--json", "--no-rules")
+    d = json.loads(out)
+    assert code == 1 and not d["ok"] and "clearance" not in d
+    # rules that cannot be read are no reason to stop
+    (tmp_path / "b.kicad_pro").write_text(json.dumps({"net_settings": {"classes": "x"}}))
+    code, out, _ = _cli(str(board), "--nets", "+5V", "+3V3", "--json")
+    assert code == 1 and "clearance" not in json.loads(out)
 
 
 # --- report ----------------------------------------------------------------------
