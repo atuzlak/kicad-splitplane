@@ -490,8 +490,10 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 // 1,234 KiCad plugin installs, 302 installs from PyPI and 89 clones on
 // GitHub." KiCad plugin installs: KiCad's Plugin and Content Manager and
 // manual downloads (Install from File) both fetch the release zip from
-// GitHub, which counts them together (API limit: 60 requests/hour per
-// visitor). PyPI and clones: their sources forget old days
+// GitHub, which counts them together. GitHub answers 60 requests an hour per
+// address, and on a shared network (mobile, university) that is often used
+// up; then the count of the daily workflow in downloads.json is shown,
+// at most a day old. PyPI and clones: their sources forget old days
 // (pypistats.org after 180, GitHub after 14) and pypistats.org cannot be read
 // from a browser, so a daily workflow records them in pypi.json and
 // clones.json on the 'stats' branch. Each part is left out if its source is
@@ -533,6 +535,9 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
         rel.assets.forEach(function (a) { if (/-pcm\.zip$/.test(a.name)) n += a.download_count; });
       });
       set("downloads", n);
+    })
+    .catch(function () {
+      return json(stats + "downloads.json").then(function (d) { set("downloads", d.count); });
     })
     .catch(function () {});
   json(stats + "pypi.json").then(function (d) { set("pypi", d.count); }).catch(function () {});
