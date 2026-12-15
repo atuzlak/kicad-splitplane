@@ -185,7 +185,8 @@ settings (gap 0.5 mm, minimum width 1.0 mm, 0.5 mm grid); the real boards
 also on version 0.7.0, which has the two fixes described in 6.5. Section 6.7
 is what version 0.8.0 does about the failures found, and how far that gets;
 section 6.8 is what version 0.9.0 adds after the hardness result of 3(e);
-section 6.9 is version 0.10.0, with the numbers as they stand today.
+section 6.9 is version 0.10.0, and 6.10 is version 0.11.0, with the numbers as
+they stand today.
 "Solved" means the tool's own check passes with no warning: one connected zone
 per net that reaches all of its vias, no zone over a foreign pad, no neck
 under the minimum width.
@@ -332,8 +333,9 @@ yes-or-no question.
 - On real boards the nets and the layer were chosen automatically. A designer
   would choose them with the layout in mind.
 - "Solved" is the tool's own check with a 1 mm minimum width. It models what
-  KiCad fills; it does not run KiCad. (For version 0.10.0 the zones of the
-  real boards that pass were filled by KiCad as a test: 6.9.)
+  KiCad fills; it does not run KiCad. (For versions 0.10.0 and 0.11.0 the
+  zones of the real boards that pass were filled by KiCad as a test: 6.9,
+  6.10.)
 
 ### 6.7 Version 0.8.0: more attempts when there are warnings
 
@@ -697,7 +699,129 @@ in another the test of 6.8 was not finished for it. The results on file are
 from runs in which this board finished within the limit.
 
 
-### 6.10 Reproduce
+### 6.10 Version 0.11.0: a neck that separates no vias, which net to take off, cut-outs
+
+Two changes to what the tool reports, which leave the zones exactly as they
+are, and one correction in reading the board.
+
+**1. A neck counts only if it separates vias.** The check of 6.1 warns
+wherever a zone is thinner than the minimum width. On many real boards the
+thin copper leads only to a pocket that holds no via or pad of the net, often
+between the pins of a connector. Leaving out dead ends (6.9) cannot take such
+a pocket out, for example when it lies in the middle of the zone, because
+zones are written without holes. Section 2 asks only that each net's
+terminals are joined at the full width, so such a pocket does no harm.
+Before the result is reported, every net with a neck warning is now tested
+the way the test of 6.8 measures width: do all its vias and pads lie on one
+piece of the filled copper that stays in one piece when it is opened by the
+minimum width (shrunk by half of it and grown back)? If they do, the warning
+becomes a note:
+
+```
++3V3: narrower than 1.0 mm in places, but only towards copper without a via or pad of +3V3; all of them are joined at 1.0 mm
+```
+
+The attempts of 6.7 to 6.9 still judge every split with the strict check, so
+the tool looks for the same splits and keeps the same ones. Only the last
+lines of the report change.
+
+| | Boards | 0.10.0 | 0.11.0 |
+|---|---|---|---|
+| Real boards that pass with no warning | 122 | 38 | 63 |
+| Walled | 1600 | 98.5% | 98.9% |
+| Clustered (unknown whether a split exists) | 1500 | 71.9% | 72.0% |
+| Planted, streets, uniform | 6660 | unchanged | unchanged |
+
+On the generated boards the necks are almost always real: they lie on the way
+between a net's own vias, as 6.9 found for the planted boards. Of the 1376
+generated boards with warnings, 456 had nothing but a neck, and 7 of those
+pass now (6 walled, 1 clustered). On the real boards it is the other way
+round: 25 of the 84 boards with warnings pass now, and boards with a neck
+warning go from 79 to 49. The supply vias joined to their net's main zone
+(96.5%) and the boards where every via is joined (83) stay as they were, as
+they must with the same zones.
+
+The 25 real boards that pass now were found in an experiment beforehand,
+which ran the 84 real boards with warnings again on a cluster (23 core
+hours). It also tried moving vias by 0.3 to 2.5 mm, clear of pads, other
+vias and tracks: only 7 of the other 59 boards came out clean, with one or
+two moves of at most 1 mm each. That is too little for a feature, and it
+was not built.
+
+**Tested against KiCad's own fill.** The written zones of the 25 boards were
+filled by KiCad 10.0.8, after the designer's tracks and other zones had been
+taken off the layer, as in 6.9. On all 25 every via of each net is on one
+piece of copper, and on 24 that piece is 1 mm wide everywhere. The
+exception is a board with five round cut-outs drawn on Edge.Cuts inside the
+outline. Until this version the tool did not read such circles and planned
+copper across them. KiCad leaves them free, and there the copper was
+narrower. This version reads them (3. below), and with that KiCad's fill
+joins all vias of this board at 1 mm as well.
+
+**2. Which net to take off the layer.** If a split of three or more nets
+still has warnings, `--suggest` (also in the plugin and the MCP server)
+computes the split again without each net in turn, the nets with the fewest
+vias first, and names every net without which the others split with no
+warning. A net that no split can join (6.8) stays that way whatever else
+leaves the layer, so then only that net is tried (none, if there are two). Without the option, the
+log of such a board ends with a hint that it exists.
+
+Of the 58 real boards with warnings, 39 have three or more nets. On 20 of
+them the tool names a net: one net on 10, two on 6, three on 2 and four on 2.
+It costs one split per net: about three times the time of the split itself,
+3.5 minutes on a typical board, 25 minutes on the slowest. That is why it
+is not on by default.
+
+**3. Cut-outs inside the board.** Found by the test above. The simple
+reader of the outline (6.5) takes the lines and arcs on Edge.Cuts, or else
+the first rectangle or polygon it finds, and nothing else. Round cut-outs,
+further rectangles and polygons, and shapes drawn on Edge.Cuts inside a
+footprint were left out, so the tool planned copper across them. Where the
+outline is drawn from lines and a rectangle lies inside it, the rectangle
+was taken for the whole board. Now these shapes are read too: a closed shape
+inside the outline that holds no pad or via is cut out of it, and if a shape
+encloses the outline, the thorough reader of 6.5 is used. A board without
+such shapes gets exactly the outline it had.
+
+The outline changes on 21 of the 150 downloaded boards, 14 of them among the
+122 that are used, and on none of the 9760 generated boards. KiCad 10.0.8
+builds the outline of 20 of the 21. On all 20 the tool now finds the same
+holes as KiCad, and the areas agree within 0.2%. Before, most of these holes
+were missing, and one board was read as a cut-out of 46 mm2 instead of the
+board of 3122 mm2. The rest of the difference comes from arcs, which the
+simple reader still approximates by two chords each. Of the 14 real boards,
+one passes now: a part of 440 mm2 with two vias in it was missing from its
+outline, which also made one of its nets look impossible to join. One loses
+its warning about a trapped via. On one, the test of 6.8 now finds a second
+net that no split can join, because the holes take room. The other 11 keep
+their result. For the boards whose outline changes, the fill test above was
+made with this correction. Of the five among them that pass, KiCad's fill
+joins all vias at 1 mm on four; the fifth passed before this version, too,
+and is one of the two boards with keepout areas of 6.9.
+
+**Real boards, all of 0.11.0:**
+
+| | 0.10.0 | 0.11.0 |
+|---|---|---|
+| Boards that pass with no warning | 38 | 64 |
+| Supply vias joined to their net's main zone | 96.5% | 96.5% |
+| Boards where every via is joined | 83 | 84 |
+| Boards with a neck warning | 79 | 49 |
+| Boards with a net that no split can join (6.8) | 19 | 18 |
+
+All 26 boards that pass newly were filled by KiCad as above, and on all of
+them every via of each net is on one piece of copper that is 1 mm wide
+everywhere.
+
+**What stays the same, and what it costs.** Versions 0.10.0 and 0.11.0 were
+run side by side on all 122 real boards. The zones and settings come out
+identical on every board, and so does the test of 6.8. Without `--suggest`
+the new test of the necks takes no measurable time: 6849 s of processor
+time in total against 6906 s, both versions in the same process. For the generated boards the code that makes the zones is
+the same, and only the boards whose only warning was a neck can come out
+differently. Those 456 boards were run again.
+
+### 6.11 Reproduce
 
 ```
 pip install "shapely>=2.1" numpy scipy matplotlib
@@ -717,14 +841,18 @@ python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the sam
 All generated boards come from fixed seeds, so the runs repeat exactly. The
 outcomes of the runs reported here are in `bench/results/`: `0.6.0/` (all
 families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5),
-`0.8.0/`, `0.9.0/` and, directly in the folder, version 0.10.0. The real
+`0.8.0/`, `0.9.0/`, `0.10.0/` and, directly in the folder, version 0.11.0. The real
 boards are whatever GitHub returned on the day of the first run; the later
 runs use the same list. For version 0.9.0 the files were downloaded again on
 10 December 2026 (one board had changed since), and 0.8.0 was run again on
 these files so that the two versions are compared like for like:
 `0.8.0/real-again.jsonl`. Version 0.10.0 ran on the same files; `fetch` now
 also gets the project file of each board (130 of the 150 have one), and
-`real-no-rules.jsonl` is the run without them.
+`0.10.0/real-no-rules.jsonl` is the run without them. For version 0.11.0
+the generated boards whose only warning in 0.10.0 was a neck were run again
+with `rerun`; their rows carry the warnings of 0.10.0 in `was`. Every other
+board cannot change, so its row is the one of 0.10.0, and for those with
+warnings `was` repeats them.
 
 ## 7. References
 

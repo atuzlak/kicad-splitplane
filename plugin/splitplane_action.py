@@ -187,6 +187,7 @@ def run_dialog(board):
             ("fill", "Fill zones after applying", True),
             ("rules", "Gap and edge from design rules", False),
             ("keepouts", "Leave keepout areas free", False),
+            ("suggest", "If warnings: which net to take off?", False),
             ("report", "Save HTML report next to the board", False)]:
         flags[key] = wx.CheckBox(panel, label=text_)
         flags[key].SetValue(default)
@@ -265,7 +266,7 @@ def run_dialog(board):
             raise ValueError("Parameters must be numbers.")
         return (layer.GetStringSelection(), nets, num,
                 flags["include_smd"].GetValue(), flags["plain"].GetValue(), flags["smooth"].GetValue(),
-                flags["rules"].GetValue(), flags["keepouts"].GetValue(),
+                flags["rules"].GetValue(), flags["keepouts"].GetValue(), flags["suggest"].GetValue(),
                 sp.parse_currents(currents.GetValue()))
 
     def set_busy(busy):
@@ -281,7 +282,7 @@ def run_dialog(board):
         except ValueError as e:
             error(str(e))
             return
-        lay, nets, num, smd, plain, smooth, rules, keepouts, amps = key
+        lay, nets, num, smd, plain, smooth, rules, keepouts, suggest, amps = key
         gap, edge, notes = num["gap"], num["edge"], []
         # The saved project file: save the board first after changing the rules.
         # The clearance to other nets' pads always follows it (see sp.compute);
@@ -302,7 +303,7 @@ def run_dialog(board):
             try:
                 r = sp.compute(board_text, lay, nets, gap, edge, num["min_neck"],
                                num["res"], smd, plain, progress=progress, smooth=smooth,
-                               keepouts=keepouts, currents=amps, rules=found)
+                               keepouts=keepouts, currents=amps, rules=found, suggest=suggest)
             except Exception as e:  # shown in the dialog
                 wx.CallAfter(done, None, e)
             else:

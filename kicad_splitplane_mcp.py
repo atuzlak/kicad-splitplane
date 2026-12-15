@@ -78,8 +78,10 @@ Warnings and what to do:
   the suggested spot (or retry with a smaller res, e.g. 0.3).
 - "split into N islands" / "cut the copper into N pieces": the net cannot be
   one zone with the current vias; move or add vias, or try another layer.
-- "has a neck narrower than ... mm": a thin spot; acceptable next to dense
-  connectors, otherwise move vias to give it room.
+- "has a neck narrower than ... mm": a thin spot that separates vias of this
+  net; move vias to give it room, or accept it for a low current.
+- "NET: narrower than W mm in places, but only towards copper without a via or
+  pad": not a warning. All vias of the net are joined at the full width.
 - "pad/via ... is not connected to its zone" / "zone runs over a ... pad/via":
   move the named via, or reduce gap.
 - "no split can join the via/pad at (x, y) ... with copper W mm wide: ... only
@@ -131,6 +133,11 @@ Optional (all off by default):
   when filling and a net can lose its connection.
 - report=True also writes <out>_report.html: preview, zones, warnings and
   settings on one page, for the user to read or print.
+- suggest=True: if a split of three or more nets has warnings, also finds out
+  which single net to take off the layer so that the others split without
+  warnings. Returned as clean_without (a list; empty: no single net helps).
+  Takes one more split per net; the zones do not change. Offer it to the user
+  when warnings remain, then ask where the named net could go instead.
 - currents={"+5V": 3, "+3V3": 1.5} (amperes per net) also checks that each of
   those zones is wide enough for its current (IPC-2221, on the safe side for a
   plane). It only adds a line per net to the log, a warning where the zone is
@@ -167,7 +174,7 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
                 keep_old: bool = False, out_path: Optional[str] = None, use_rules: bool = False,
                 keepouts: bool = False, report: bool = False,
                 currents: Optional[Dict[str, float]] = None, copper_um: Optional[float] = None,
-                temp_rise: float = 10.0, ignore_rules: bool = False) -> dict:
+                temp_rise: float = 10.0, ignore_rules: bool = False, suggest: bool = False) -> dict:
     path = _board(board_path)
     out = (os.path.abspath(os.path.expanduser(out_path)) if out_path
            else re.sub(r"\.kicad_pcb$", "", path) + "_splitplane.kicad_pcb")
@@ -187,7 +194,7 @@ def split_plane(board_path: str, nets: List[str], layer: str = "In2.Cu",
     try:
         r = sp.process(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, keep_old,
                        keepouts=keepouts, currents=currents, copper_um=copper_um, temp_rise=temp_rise,
-                       rules=rules)
+                       rules=rules, suggest=suggest)
     except ValueError as e:
         raise ToolError(str(e)) from e
     r.log[:0] = notes
