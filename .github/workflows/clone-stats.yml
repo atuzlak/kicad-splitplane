@@ -1,7 +1,9 @@
 # Daily: add the last 14 days of GitHub clone traffic to clones.json, and the
 # daily PyPI downloads (from pypistats.org) to pypi.json, both on the 'stats'
 # branch, which the web page reads (GitHub forgets clones after 14 days,
-# pypistats.org forgets downloads after 180 days).
+# pypistats.org forgets downloads after 180 days). Also the downloads of the
+# plugin zips to downloads.json: the web page asks GitHub for them directly,
+# and uses this file when GitHub refuses (60 requests an hour per address).
 #
 # Needs a repository secret TRAFFIC_TOKEN: a fine-grained personal access
 # token for this repository only, with "Administration: Read-only" (the
@@ -33,6 +35,16 @@ jobs:
           set -euo pipefail
           curl -sSf --retry 3 "https://pypistats.org/api/packages/kicad-splitplane/overall?mirrors=false" > pypi-recent.json
           python3 .github/pypi_stats.py stats/pypi.json < pypi-recent.json
+      - name: Record the plugin downloads
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+                --jq '.[].assets[] | select(.name | test("-pcm\\.zip$")) | .download_count' | awk '{s += $1} END {print s + 0}')
+          printf '{"count": %d, "updated": "%s"}\n' "$n" "$(date -u +%FT%TZ)" > stats/downloads.json
       - name: Merge the last 14 days of clones
         if: ${{ !cancelled() }}
         shell: bash
@@ -55,12 +67,12 @@ jobs:
           # The "updated" time changes on every run; only commit when the
           # numbers themselves changed (or pypi.json is new).
           git add --intent-to-add -- *.json
-          if git diff --quiet -I '"updated":' -- clones.json pypi.json; then
+          if git diff --quiet -I '"updated":' -- clones.json pypi.json downloads.json; then
             echo "No new clones or downloads; nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- *.json
-          git commit -m "Clone and PyPI statistics $(date -u +%F)"
+          git commit -m "Clone, PyPI and plugin download statistics $(date -u +%F)"
           git push

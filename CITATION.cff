@@ -6,6 +6,7 @@ authors:
   - family-names: Tuzlak
     given-names: Aleksandar
     affiliation: ETH Zurich
+    orcid: "https://orcid.org/0009-0004-1464-5536"
 license: MIT
 repository-code: "https://github.com/atuzlak/kicad-splitplane"
 url: "https://people.ee.ethz.ch/~atuzlak/kicad-splitplane.html"
@@ -20,3 +21,14 @@ keywords:
   - power plane
   - split plane
   - EDA
+references:
+  - type: report
+    title: "The split-plane problem is NP-hard, already for two nets"
+    authors:
+      - family-names: Tuzlak
+        given-names: Aleksandar
+        orcid: "https://orcid.org/0009-0004-1464-5536"
+    doi: 10.5281/zenodo.25015271
+    publisher:
+      name: Zenodo
+    year: 2026

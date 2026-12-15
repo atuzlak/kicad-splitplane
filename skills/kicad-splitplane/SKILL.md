@@ -69,7 +69,8 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 | `via at (x, y) is trapped by other nets -> move it to ~(x', y')` | The via is enclosed by other nets; no continuous zone can reach it. | Ask the user to move that via to the suggested position (fanout length is given). Retrying with `res=0.3` sometimes finds a path. |
 | `split into N islands on this layer` | The net cannot be one zone with the current via positions. | Move or add vias so the net's vias are grouped, or put the net on another layer. Try `res=0.3`. |
 | `other nets' pads/vias cut the copper into N pieces (e.g. no room between header pins)` | A row of foreign pads (header, BGA) splits the zone after filling. | Move vias so the zone goes around the row, or reduce `gap` if the design rules allow. |
-| `has a neck narrower than W mm` | The zone gets thin somewhere (current bottleneck). | Acceptable next to dense connectors for low currents; otherwise move vias to give it room. Not an error by itself. |
+| `has a neck narrower than W mm` | The zone gets thin between two of its own vias (current bottleneck). | Move vias to give it room, or accept it for a low current. Not an error by itself. |
+| `NET: narrower than W mm in places, but only towards copper without a via or pad of NET; all of them are joined at W mm` | Not a warning: the thin spot leads to an empty pocket, between connector pins for example. | Nothing. |
 | `pad/via at (x, y) is not connected to its zone` | That pad or via will not connect after filling. | Move the via, or reduce `gap`. |
 | `zone runs over a NET pad/via at (x, y)` | A zone overlaps another supply's copper. | Move that via, or reduce `gap`. |
 | Islands after a run with `plain=True` | Plain mode does not connect the vias. | Run again without `plain`. |
@@ -109,6 +110,7 @@ Errors (no result, `ok: false` with `error`):
 | `use_rules` | false | Gap and edge from the design rules in `<board>.kicad_pro` (net class clearances, minimum clearance, copper-to-edge); given gap/edge are minimums. Custom `.kicad_dru` rules are not read (the log notes it) |
 | `ignore_rules` | false | Do not read the project file at all. By default it is read for the clearance to other nets' pads and vias: never less than KiCad keeps, and the rules' own clearance instead of half the gap where that removes warnings |
 | `keepouts` | false | Leave the layer's keepout areas (no copper pour) free; zones go around them |
+| `suggest` | false | If a split of three or more nets has warnings: also find out which single net to take off the layer so that the others split without warnings. Returned as `clean_without` (empty list: no single net helps); one more split per net, zones unchanged. Offer it when warnings remain, then ask the user where that net could go |
 | `report` | false | Also write `<out>_report.html` (preview, zones, warnings, settings) |
 | `currents` | none | `{net: amperes}`: also check that these zones are wide enough for their current (IPC-2221). Adds log lines and `currents` to the result; the zones do not change |
 | `copper_um` | stackup, else 35 | With `currents`: copper thickness of the layer in µm |

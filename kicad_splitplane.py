@@ -56,7 +56,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 
 # =============================================================================
@@ -271,15 +271,62 @@ def list_nets(text: str) -> list[tuple[str, int, int]]:
 
 def board_outline(board):
     """Polygon of the board from Edge.Cuts. Outlines the simple reader cannot
-    close (see _outline_thorough) go to the thorough one; a board the simple
-    reader handles gets exactly the outline it always got."""
+    close (see _outline_thorough) go to the thorough one. Drawings the simple
+    reader leaves out are looked at as well (see _cutouts): closed ones inside
+    the outline are cut out of it, and if one encloses the outline, that was
+    a cut-out itself and the thorough reader is asked. A board without such
+    drawings gets exactly the outline it always got."""
     try:
-        return _outline_simple(board)
+        outline = _outline_simple(board)
     except (ValueError, TypeError):
-        outline = _outline_thorough(board)
-        if outline is None:
-            raise ValueError("Could not build a closed board outline from Edge.Cuts.") from None
-        return outline
+        outline = None
+    if outline is not None:
+        holes = _cutouts(board, outline)
+        if holes is not None:
+            if holes:
+                outline = max(_parts(outline.difference(unary_union(holes))), key=lambda q: q.area)
+            return outline
+    outline = _outline_thorough(board)
+    if outline is None:
+        raise ValueError("Could not build a closed board outline from Edge.Cuts.")
+    return outline
+
+
+def _board_copper(board):
+    """Positions of all vias and pads, as an (n, 2) array."""
+    copper = [(float(at[1]), float(at[2])) for at in (child(v, "at") for v in children(board, "via")) if at]
+    for name in ("footprint", "module"):
+        for fp in children(board, name):
+            fp_at = child(fp, "at")
+            if fp_at is not None:
+                copper += [_pad_abs(fp_at, at) for at in (child(q, "at") for q in children(fp, "pad")) if at]
+    return np.array(copper).reshape(-1, 2)
+
+
+def _cutouts(board, outline):
+    """Cut-outs that the simple reader missed: closed shapes on Edge.Cuts
+    (circles; rectangles and polygons after the first; anything drawn inside
+    a footprint, also from lines) that lie inside the outline and hold no pad
+    or via. None if a shape encloses the outline: then the simple reader took
+    a cut-out for the board, because it returns the first rectangle or
+    polygon it finds."""
+    shapes = _edge_shapes(board, 1)
+    rings = [Polygon(pts).buffer(0) for closed, pts in shapes if closed and len(pts) >= 3]
+    paths = [LineString(pts) for closed, pts in shapes if not closed and len(pts) >= 2]
+    if paths:
+        rings += [Polygon(q.exterior) for q in polygonize(unary_union(paths))]
+    rings = [q for q in rings if not q.is_empty and q.area > 1e-6]
+    inside = outline.representative_point()
+    if any(q.area > 1.01 * outline.area and q.contains(inside) for q in rings):
+        return None
+    copper = _board_copper(board)
+    holes = []
+    for q in rings:
+        if q.area < outline.area and outline.contains(q) and q.distance(outline.exterior) > 1e-6:
+            if len(copper) and contains_xy(q, copper[:, 0], copper[:, 1]).any():
+                continue                                 # pads inside: not a hole in the board
+            holes.append(q)
+    return holes
 
 
 def _outline_simple(board):
@@ -389,13 +436,7 @@ def _outline_thorough(board):
     pads and vias lie inside it (a wrong outline is worse than none).
     None if there is no such outline."""
     from scipy.spatial import cKDTree
-    copper = [(float(at[1]), float(at[2])) for at in (child(v, "at") for v in children(board, "via")) if at]
-    for name in ("footprint", "module"):
-        for fp in children(board, name):
-            fp_at = child(fp, "at")
-            if fp_at is not None:
-                copper += [_pad_abs(fp_at, at) for at in (child(q, "at") for q in children(fp, "pad")) if at]
-    copper = np.array(copper).reshape(-1, 2)
+    copper = _board_copper(board)
     for tol in (0.002, 0.02, 0.1):                       # how far line ends may miss each other
         for sign in (1, -1):
             shapes = _edge_shapes(board, sign)
@@ -1227,6 +1268,37 @@ def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5, cle
     return ok
 
 
+def _harmless_necks(regions, seeds, min_neck, lines, holes, gap, clear=None, thermal_gap=0.5):
+    """The lines of check(), where a neck that separates none of its net's
+    pads and vias is a note instead of a warning.
+
+    check() reports a neck wherever a zone gets thinner than min_neck. Often
+    the copper behind it is only a pocket without a via of the net, between
+    the pins of a connector for example, and _without_dead_ends() cannot cut
+    it out, because zones are written without holes. If all pads and vias of
+    the net hang on one piece of copper that is min_neck wide everywhere
+    (_joined_at_width, the measure prove_impossible and check_currents use),
+    no current has to pass the neck.
+
+    Only the report changes. The attempts that look for a better split are
+    judged by check() as before, so the zones do not depend on this."""
+    clear, out, spared = gap / 2 if clear is None else clear, [], False
+    for line in lines:
+        net = line[2:].rsplit(": has a neck narrower than", 1)
+        if line.startswith("! ") and len(net) == 2 and net[0] in regions:
+            net = net[0]
+            copper = unary_union(simulate_fill(regions[net], net, holes, clear, thermal_gap, seeds))
+            pads = [(Point(x, y), _seed_reach(x, y, net, holes, thermal_gap)) for x, y, n in seeds if n == net]
+            if _joined_at_width(copper, pads, min_neck):
+                line = (f"{net}: narrower than {min_neck} mm in places, but only towards copper without a via "
+                        f"or pad of {net}; all of them are joined at {min_neck} mm")
+                spared = True
+        out.append(line)
+    if spared and not any(l.startswith("!") for l in out):
+        out.append(f"OK: one connected zone per net, every via and pad joined at {min_neck} mm")
+    return out
+
+
 def _left_out_line(left):
     return ("copper that hangs on a neck and holds no via of its net is left out: "
             + ", ".join(f"{n} {a:.1f} mm2" for n, a in sorted(left.items())))
@@ -1602,6 +1674,9 @@ def insert_zones(text, regions, layer, table, gap, clear=None):
     return text[:end] + zones + ")\n"
 
 
+SUGGEST_HINT = "which net to take off this layer for a split without warnings? The suggest option finds out (--suggest; takes longer)"
+
+
 @dataclass
 class Result:
     board_text: str
@@ -1617,11 +1692,13 @@ class Result:
     currents: dict | None = None                 # None: no currents given (see check_currents)
     impossible: list = field(default_factory=list)   # what no split can do (see prove_impossible)
     left_out: dict = field(default_factory=dict)     # {net: mm2} of copper left out (see _without_dead_ends)
+    without: list | None = None                  # nets to take off the layer for a split without warnings; None: not asked
 
 
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, progress=None, smooth=True, keepouts=False,
-            currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None, rules=None) -> Result:
+            currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None, rules=None,
+            suggest=False) -> Result:
     """Partition only; result.board_text is None. Raises ValueError on unusable input.
     retry=False: never grow the zones a second time (see connected_partition).
     keepouts=True leaves the layer's copper-pour keepout areas free: they are
@@ -1639,9 +1716,15 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
     for more. And if the split has warnings although the rules allow less
     clearance than the zones ask for, the same zones are checked with the
     clearance of the rules and written with it if that is better (not with
-    retry=False)."""
+    retry=False).
+    suggest=True: if the split has warnings and three or more nets share the
+    layer, it is computed again without each of them in turn, and the nets
+    whose removal leaves no warning are named (Result.without, and the log).
+    The zones do not change; it takes one more split per net."""
     log = []
     nets = list(dict.fromkeys(nets))
+    given = dict(gap=gap, edge=edge, min_neck=min_neck, res=res, include_smd=include_smd, plain=plain, smooth=smooth,
+                 keepouts=keepouts, copper_um=copper_um, temp_rise=temp_rise, retry=retry, clear=clear, rules=rules)
     if len(nets) < 2:
         raise ValueError("Select at least two nets.")
     currents = dict(currents or {})
@@ -1719,6 +1802,9 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
                 holes, clear, used = holes2, asked, asked
         except Exception:                                # what there is stands
             pass
+    if not clean and min_neck:
+        lines = _harmless_necks(regions, seeds, min_neck, lines, holes, gap, clear)
+        clean = not any(l.startswith("!") for l in lines)
     log += lines
     ok = clean and not any(l.startswith("!") and "keepout" in l for l in log)
     impossible = []
@@ -1745,17 +1831,38 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
                                  temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"), clear=clear)
         ok = ok and all(c["ok"] for c in checked.values())
         params.update(copper_um=um, temp_rise=temp_rise)
+    without = None
+    if suggest and not ok and len(nets) > 2:
+        without = []
+        # A net that no split can join stays impossible whatever else leaves the
+        # layer (the others' pads and vias stay where they are), unless the
+        # clearance of the rules may still be tried.
+        stuck = {f["net"] for f in impossible} if not (asked and asked < used - 1e-9) else set()
+        for i, n in enumerate(sorted(nets, key=lambda n: counts[n])):
+            if progress:
+                progress(i, len(nets))
+            if stuck - {n}:
+                continue
+            rest = [m for m in nets if m != n]
+            if compute(text, layer, rest, currents={m: a for m, a in currents.items() if m != n} or None, **given).ok:
+                without.append(n)
+                log.append(f"without {n} on {layer} ({counts[n]} vias/pads) the split of the other nets has no "
+                           f"warnings: give {n} another layer, or tracks")
+        if not without:
+            log.append("taking a single net off the layer does not give a split without warnings")
+    elif not ok and len(nets) > 2:
+        log.append(SUGGEST_HINT)
     return Result(None, regions, seeds, outline, layer, ok, log, holes, params, areas, checked, impossible,
-                  {n: round(a, 2) for n, a in info.get("left_out", {}).items()})
+                  {n: round(a, 2) for n, a in info.get("left_out", {}).items()}, without)
 
 
 def process(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, keep_old=False, progress=None, smooth=True,
             keepouts=False, currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None,
-            rules=None) -> Result:
+            rules=None, suggest=False) -> Result:
     """Full pipeline on board text: compute() + write the zones into the text."""
     r = compute(text, layer, nets, gap, edge, min_neck, res, include_smd, plain, progress, smooth,
-                keepouts, currents, copper_um, temp_rise, retry, clear, rules)
+                keepouts, currents, copper_um, temp_rise, retry, clear, rules, suggest)
     if not keep_old:
         text, n_old = strip_old_zones(text, layer, set(nets))
         if n_old:
@@ -1785,6 +1892,7 @@ def summary(result: Result) -> dict:
         **({"currents": result.currents} if result.currents is not None else {}),
         **({"impossible": result.impossible} if result.impossible else {}),
         **({"left_out_mm2": result.left_out} if result.left_out else {}),
+        **({"clean_without": result.without} if result.without is not None else {}),
     }
 
 
@@ -2104,6 +2212,9 @@ def main(argv=None):
     ap.add_argument("--no-smooth", action="store_true", help="keep the raw grid outlines instead of smooth 45-degree ones")
     ap.add_argument("--no-retry", action="store_true",
                     help="if the split has warnings, do not try growing the zones width first")
+    ap.add_argument("--suggest", action="store_true",
+                    help="if the split has warnings, also find out which single net to take off the layer "
+                         "for a split without any (one more split per net)")
     ap.add_argument("--keep-old", action="store_true", help="keep existing zones of these nets on the layer")
     ap.add_argument("--no-colors", action="store_true", help="don't give the nets their preview colours in the project file")
     ap.add_argument("--rules", action="store_true",
@@ -2146,7 +2257,7 @@ def main(argv=None):
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
                     currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
-                    retry=not a.no_retry, rules=rules,
+                    retry=not a.no_retry, rules=rules, suggest=a.suggest,
                     progress=lambda i, n: print(f"  routing order {i + 1}/{n}", end="\r", file=sys.stderr))
     except ValueError as e:
         sys.exit(f"error: {e}")
@@ -2201,7 +2312,7 @@ def _main_json(ap, a):
         r = process(text, a.layer, a.nets, gap, edge, a.min_neck, a.res,
                     a.include_smd, a.plain, a.keep_old, smooth=not a.no_smooth, keepouts=a.keepouts,
                     currents=parse_currents(a.current), copper_um=a.copper_um, temp_rise=a.temp_rise,
-                    retry=not a.no_retry, rules=rules)
+                    retry=not a.no_retry, rules=rules, suggest=a.suggest)
     except ValueError as e:
         _print_json({"ok": False, "error": str(e)})
         return 1

@@ -4,6 +4,7 @@ import math, os, sys
 sys.path[:0] = [os.path.join(os.path.dirname(__file__), "..")]
 import pytest
 import kicad_splitplane as sp
+from shapely.geometry import Point, Polygon
 
 HEAD = ('(kicad_pcb (version 20240108) (generator "test")\n'
         '(layers (0 "F.Cu" signal) (2 "In2.Cu" power) (31 "B.Cu" signal) (44 "Edge.Cuts" user))\n')
@@ -49,9 +50,41 @@ def test_arcs_of_the_kicad_5_format():
 def test_round_board_and_cutout():
     b = board('(gr_circle (center 20 15) (end 50 15) (layer "Edge.Cuts"))\n'
               '(gr_rect (start 10 10) (end 14 14) (layer "Edge.Cuts"))\n')
-    # the simple reader takes the first rectangle it finds, so force the thorough one
-    out = sp._outline_thorough(b)
-    assert abs(out.area - (math.pi * 900 - 16)) < 15 and len(out.interiors) == 1
+    # the simple reader takes the first rectangle it finds; the circle around it says that is a cut-out
+    for out in (sp._outline_thorough(b), sp.board_outline(b)):
+        assert abs(out.area - (math.pi * 900 - 16)) < 15 and len(out.interiors) == 1
+
+
+FRAME = line(0, 0, 40, 0) + line(40, 0, 40, 30) + line(40, 30, 0, 30) + line(0, 30, 0, 0)
+
+
+@pytest.mark.parametrize("cut, area", [
+    ('(gr_circle (center 20 10) (end 22 10) (layer "Edge.Cuts"))\n', math.pi * 4),
+    ('(gr_rect (start 15 8) (end 19 12) (layer "Edge.Cuts"))\n', 16),
+    ('(gr_poly (pts (xy 15 8) (xy 19 8) (xy 19 12) (xy 15 12)) (layer "Edge.Cuts"))\n', 16),
+    ('(footprint "Slot" (layer "F.Cu") (at 20 10)\n'
+     '(fp_rect (start -2 -1) (end 2 1) (layer "Edge.Cuts")))\n', 8)])
+def test_cutouts_inside_the_outline(cut, area):
+    """Cut-outs the simple reader does not read are cut out of its outline;
+    the outer outline stays exactly as it was."""
+    out = sp.board_outline(board(FRAME + cut))
+    assert len(out.interiors) == 1 and abs(out.area - (1200 - area)) < 0.2
+    assert Polygon(out.exterior).equals(sp._outline_simple(board(FRAME)))
+
+
+def test_a_closed_shape_around_pads_is_no_cutout():
+    # a circle on Edge.Cuts around the GND via at (20, 15): not a hole in the board
+    out = sp.board_outline(board(FRAME + '(gr_circle (center 20 15) (end 22 15) (layer "Edge.Cuts"))\n'))
+    assert len(out.interiors) == 0 and abs(out.area - 1200) < 1e-9
+
+
+def test_split_keeps_clear_of_a_round_cutout():
+    cut = '(gr_circle (center 20 15) (end 23 15) (layer "Edge.Cuts"))\n'
+    vias = "".join(f'(via (at {x} {y}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "{n}"))\n'
+                   for x, y, n in [(5, 5, "A"), (35, 5, "A"), (5, 25, "B"), (35, 25, "B")])
+    r = sp.compute(HEAD + FRAME + cut + vias + ")\n", "In2.Cu", ["A", "B"])
+    hole = Point(20, 15).buffer(3)
+    assert all(z.intersection(hole).area < 0.01 for z in r.regions.values())
 
 
 def test_outline_inside_a_footprint():
