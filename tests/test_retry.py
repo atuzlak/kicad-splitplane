@@ -76,7 +76,8 @@ def test_another_order_of_the_nets_is_tried_last(monkeypatch):
     assert sp.check(board["planted"], on.seeds, 1.0, [], on.holes, 0.5)     # the planted split is valid too
     monkeypatch.setattr(sp, "MORE_ORDERS", 0)
     monkeypatch.setattr(sp, "NEGOTIATE", 0)              # the attempt after it finds a split here as well
-    assert not sp.compute(board["text"], LAYER, board["nets"], **board["kw"]).ok
+    # on the given grid (a finer one, the last attempt, finds a split as well)
+    assert not sp.compute(board["text"], LAYER, board["nets"], **board["kw"], finer=False).ok
 
 
 def test_paths_settled_among_the_nets_come_last(monkeypatch):
@@ -88,7 +89,8 @@ def test_paths_settled_among_the_nets_come_last(monkeypatch):
     assert on.ok, on.log
     assert sum("paths settled among the nets" in line for line in on.log) == 1
     monkeypatch.setattr(sp, "NEGOTIATE", 0)
-    assert not sp.compute(board["text"], LAYER, board["nets"]).ok
+    # on the given grid (a finer one, the last attempt, finds a split as well)
+    assert not sp.compute(board["text"], LAYER, board["nets"], finer=False).ok
 
 
 def test_the_better_split_wins_not_the_second():

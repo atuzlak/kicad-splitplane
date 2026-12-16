@@ -4,7 +4,7 @@
 pypistats.org keeps only the last 180 days and does not allow a web page to
 read it from the browser (no CORS header), so the clone-stats workflow runs
 this daily: it merges the daily downloads (without mirrors) into pypi.json
-(kept on the 'stats' branch), which the web page reads.
+and pypi-mcp.json (kept on the 'stats' branch), which the web page reads.
 
     curl -s https://pypistats.org/api/packages/PACKAGE/overall?mirrors=false \
         | python pypi_stats.py pypi.json

@@ -185,8 +185,8 @@ settings (gap 0.5 mm, minimum width 1.0 mm, 0.5 mm grid); the real boards
 also on version 0.7.0, which has the two fixes described in 6.5. Section 6.7
 is what version 0.8.0 does about the failures found, and how far that gets;
 section 6.8 is what version 0.9.0 adds after the hardness result of 3(e);
-section 6.9 is version 0.10.0, and 6.10 is version 0.11.0, with the numbers as
-they stand today.
+section 6.9 is version 0.10.0, 6.10 is version 0.11.0, and 6.11 is version
+0.12.0, with the numbers as they stand today.
 "Solved" means the tool's own check passes with no warning: one connected zone
 per net that reaches all of its vias, no zone over a foreign pad, no neck
 under the minimum width.
@@ -742,11 +742,11 @@ warning go from 79 to 49. The supply vias joined to their net's main zone
 they must with the same zones.
 
 The 25 real boards that pass now were found in an experiment beforehand,
-which ran the 84 real boards with warnings again on a cluster (23 core
-hours). It also tried moving vias by 0.3 to 2.5 mm, clear of pads, other
-vias and tracks: only 7 of the other 59 boards came out clean, with one or
-two moves of at most 1 mm each. That is too little for a feature, and it
-was not built.
+which ran the 84 real boards with warnings again on ETH Zurich's Euler
+cluster (23 core hours). It also tried moving vias by 0.3 to 2.5 mm, clear
+of pads, other vias and tracks: only 7 of the other 59 boards came out
+clean, with one or two moves of at most 1 mm each. That is too little for a
+feature, and it was not built.
 
 **Tested against KiCad's own fill.** The written zones of the 25 boards were
 filled by KiCad 10.0.8, after the designer's tracks and other zones had been
@@ -821,7 +821,166 @@ time in total against 6906 s, both versions in the same process. For the generat
 the same, and only the boards whose only warning was a neck can come out
 differently. Those 456 boards were run again.
 
-### 6.11 Reproduce
+### 6.11 Version 0.12.0: a finer grid as the last attempt
+
+The zones are found on a grid of 0.5 mm (6.1), so a border can only run
+along the cells. Where a passage has just enough room, the path through it
+comes out a fraction of a millimetre too thin, or the passage closes. Of the
+planted boards that version 0.8.0 still did not solve, 54 had a zone exactly
+as wide as the minimum (6.7). A finer grid puts the borders closer to where
+they belong, but the time grows with the number of cells, so it is not used
+from the start.
+
+**What it does.** If a split still has warnings after all the attempts of
+6.7 to 6.9, the whole split is made again on a grid of 0.4 mm and, if that
+one has warnings too, of 0.3 mm. A split on a finer grid is kept only if it
+is better: no warnings, or else fewer vias cut off from their net, then fewer
+warnings that break a zone, then fewer necks. A split without warnings is
+never touched, so a board can only get better. The attempt belongs to the
+retries: `--no-retry` and `--plain` turn it off, and it does not run when the
+given grid is 0.3 mm or finer already. `--suggest` (6.10) stays on the given
+grid. The log says when the finer grid was kept:
+
+```
+on a finer grid (0.3 mm instead of 0.5 mm) the split is better and has no warnings
+```
+
+**Measured before it was built.** Every board with warnings in 0.11.0, 1369
+generated and 59 real, was run with and without the new attempt on ETH
+Zurich's Euler cluster (21 core hours). Not one board got worse, and none
+crashed or ran out of time.
+
+| | Boards | With warnings in 0.11.0 | Pass now | 0.11.0 | 0.12.0 |
+|---|---|---|---|---|---|
+| Planted, cells of 3 mm and 5 mm | 1800 | 3 | 3 | 99.8% | 100.0% |
+| Planted, cells of 2 mm and 2.5 mm | 1800 | 107 | 66 | 94.1% | 97.7% |
+| Walled | 1600 | 18 | 16 | 98.9% | 99.9% |
+| Streets | 1560 | 12 | 11 | 99.2% | 99.9% |
+| Clustered (unknown whether a split exists) | 1500 | 420 | 70 | 72.0% | 76.7% |
+| Uniform (unknown whether a split exists) | 1500 | 809 | 58 | 46.1% | 49.9% |
+
+On the planted boards, where a split is known to exist, 69 of the 110 that
+failed pass now, and all of those with about three times the minimum width
+of room. On the street boards of the hardness proof (6.8) all of 3 and 4
+nets pass, and 99.7% of 6 nets. On the random boards the gain is largest for
+few nets (clustered: 2 nets 99.3 to 100%, 6 nets 39.0 to 44.7%).
+
+**Real boards, all of 0.12.0:**
+
+| | 0.11.0 | 0.12.0 |
+|---|---|---|
+| Boards that pass with no warning | 64 | 73 |
+| Supply vias joined to their net's main zone | 96.5% | 97.2% |
+| Boards where every via is joined | 84 | 92 |
+| Boards with a neck warning | 49 | 44 |
+| Boards with a net that no split can join (6.8) | 18 | 19 |
+
+The 9 boards that pass newly are the ones the cluster run had found. On 19
+boards more vias are joined, 39 in all, and on none fewer. The board that is
+new among those with a proof of 6.8 had its split in 0.11.0 with the
+clearance of its design rules (0.2 mm instead of 0.25 mm), which still left
+one via cut off. On the finer grid the usual clearance gives the better
+split, with every via joined, and at that clearance the test proves that one
+net cannot be joined at 1 mm; the message says that the design rules allow
+less. Of the 45 boards whose designer had split the same layer by hand, the
+tool now joins every via on 31 (the hand-made splits on 10).
+
+**Tested against KiCad's own fill**, as in 6.9 and 6.10: the written zones
+of the 9 boards that pass newly were filled by KiCad 10.0.8, with the
+designer's tracks and other zones taken off the layer. On 8 of them every
+via of each net is on one piece of copper that joins them at 1 mm. The ninth
+has a keepout area over its NFC antenna on the split layer, with the vias of
+two NFC supplies inside it. KiCad pours no copper there, and the tool leaves
+keepout areas free only when asked (`--keepouts`). Until this version that
+option ended in an error on this board, because one net had no room left
+outside the keepout; now the log says which vias lie in the keepout area.
+
+**What it costs.** Only boards that still have warnings pay. The time is
+processor time on the cluster, with and without the attempt, each run in a
+process of its own on the same node. On
+those boards it takes 2.6 times as long on the planted ones (median), 6 times
+on the random ones and 4.4 times on the real ones (at most 7 times; the
+slowest real board took 15.5 minutes instead of 3). A board without
+warnings takes as long as before.
+
+**Which grids.** A second run on the cluster (27 core hours) split every
+board of the table above once on each grid alone, to choose the grids of
+the last attempt. The generated boards are the 1369 with warnings in 0.11.0,
+the real ones the 59:
+
+| Last attempt | Generated boards solved | Real boards solved | Time on these boards |
+|---|---|---|---|
+| 0.3 mm only | 192 | 8 | 0.7 times |
+| 0.4, then 0.3 mm (this version) | 224 | 10 | 1 |
+| 0.4, 0.3, then 0.2 mm | 300 | 10 | 1.7 times |
+| 0.4, 0.3, 0.25, then 0.2 mm | 313 | 10 | 2.3 times |
+
+Grids finer than 0.3 mm help above all the planted boards with cells of
+2 mm, whose room is 1.5 times the minimum width: 103 of the 110 planted
+boards that failed in 0.11.0 pass with them, instead of 69. On the real
+boards they solve none more, and a board that keeps its warnings takes
+about twice as long again. So they are not used. Leaving out the 0.4 mm
+grid saves 30% of the time but solves 32 boards fewer, two of them real.
+None of the runs ran out of time or crashed. On the new boards below the
+picture is less clear: of the 186 that keep warnings in 0.12.0, 13 pass on
+0.25 or 0.2 mm alone (11 on 0.2 mm), although on about 50 those grids join
+fewer vias than 0.12.0. Kept only where better, they would take about 2.3
+times as long on these boards. That is left to a later version.
+
+**On 841 boards never used before.** After the version was built, it was
+run on real boards that no earlier measurement had seen: 841 KiCad boards
+with inner layers from other GitHub repositories than the 150 above (median
+1 star, 89 with 10 or more), each split by every version from 0.8.0 to
+0.12.0 on the Euler cluster (25 core hours, none ran out of time). 584 of
+them have at least two supply nets with vias; the layer and the nets are
+chosen as for the 150. On the 570 that every version splits without an
+error:
+
+| | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.12.0 |
+|---|---|---|---|---|---|
+| Boards that pass with no warning | 137 (24.0%) | 147 (25.8%) | 220 (38.6%) | 340 (59.6%) | 388 (68.1%) |
+| Supply vias joined to their net's main zone | 96.1% | 96.4% | 96.6% | 96.6% | 97.9% |
+| Boards where every via is joined | 434 | 443 | 452 | 452 | 472 |
+| Boards with a neck warning | 421 | 412 | 326 | 189 | 157 |
+| Processor time, all 570 boards | 1.7 h | 2.9 h | 2.8 h | 2.8 h | 7.2 h |
+
+From 0.11.0 to 0.12.0, 48 boards pass newly and none stops passing; on 67
+boards more vias are joined, 331 in all, and on none fewer. The gain is
+largest with many nets: of the boards with 6 nets 29 of 72 pass instead of
+18, of those with 2 nets 208 of 258 instead of 197. Boards that pass in
+0.11.0 take as long as before; the others take 3.3 times as long (median, at
+most 5.7 times; the slowest took 25 minutes). Of the 158 boards whose
+designer had split the same layer by hand, the tool joins every via on 125,
+the hand-made splits on 42 (vias joined: 97.7% against 81.5%). Not every
+earlier version was better than the one before on every board: in 0.10.0
+two boards lost vias (one of 36, four of 30), and in 0.11.0 two boards
+stopped passing, one of which passes again in 0.12.0. Counting all 584
+boards, 0.12.0 passes 393 (67.3%) and joins every via on 478.
+
+**A net with no zone at all.** On five of the new boards the vias of the
+split nets lie outside the board outline as the tool reads it from
+Edge.Cuts. On four of them the outline is misread: KiCad reads a board of
+96 by 83 mm, for example, where the tool reads a closed drawing of 36 by
+12 mm; their edges are drawn partly inside footprints or with curves, or the
+file holds two boards. On the fifth the vias do lie outside the board. Up to
+0.11.0 each of these boards ended in an error. Before the fix below, 0.12.0
+still did on three of them and passed the other two with no via joined: the
+check measures the distance from each via to its net's copper, and with no
+copper at all that distance is not a number, which passed the test. Now a
+net that gets no zone at all is a warning, followed by the outline that was
+read:
+
+```
+! +5V: got no zone at all; are its pads/vias inside the board outline (Edge.Cuts)?
+board outline as read from Edge.Cuts: 36.0 x 11.8 mm, from (...) to (...)
+```
+
+No other board of the 991 real boards that can be read has a net without a
+via inside the outline, so no other result changes; the numbers above are
+with the fix. Reading such outlines as KiCad does is left to a later
+version.
+
+### 6.12 Reproduce
 
 ```
 pip install "shapely>=2.1" numpy scipy matplotlib
@@ -841,7 +1000,7 @@ python bench/realboards.py fetch DIR --like bench/results/real.jsonl   # the sam
 All generated boards come from fixed seeds, so the runs repeat exactly. The
 outcomes of the runs reported here are in `bench/results/`: `0.6.0/` (all
 families), `0.7.0/real.jsonl` (the real boards with the two fixes of 6.5),
-`0.8.0/`, `0.9.0/`, `0.10.0/` and, directly in the folder, version 0.11.0. The real
+`0.8.0/`, `0.9.0/`, `0.10.0/`, `0.11.0/` and, directly in the folder, version 0.12.0. The real
 boards are whatever GitHub returned on the day of the first run; the later
 runs use the same list. For version 0.9.0 the files were downloaded again on
 10 December 2026 (one board had changed since), and 0.8.0 was run again on
@@ -852,7 +1011,21 @@ also gets the project file of each board (130 of the 150 have one), and
 the generated boards whose only warning in 0.10.0 was a neck were run again
 with `rerun`; their rows carry the warnings of 0.10.0 in `was`. Every other
 board cannot change, so its row is the one of 0.10.0, and for those with
-warnings `was` repeats them.
+warnings `was` repeats them. For version 0.12.0 every board with warnings in
+0.11.0 was run again with the finer grid; its row carries the warnings of
+0.11.0 in `was`. `grids.jsonl` holds the comparison of grids in 6.11: for
+each of these boards the outcome and processor time on every grid alone.
+`new-boards.jsonl` holds the 841 boards never used before: for each the
+repository, the file, the branch and, for every version from 0.8.0 to
+0.12.0 (and 0.25 and 0.2 mm alone where 0.12.0 has warnings), the outcome as
+in `real.jsonl`. For the five boards of the fix above, the row of 0.12.0 is
+the run with the final code.
+
+The runs that compare versions or settings on many boards (6.10, 6.11) were
+made on ETH Zurich's Euler cluster, as Slurm array jobs with one core per
+board: 73 core hours before 0.12.0 was built and 25 for the new boards, 98 in
+all. The 122 real boards of 6.11 were run again on a laptop with the final
+code.
 
 ## 7. References
 

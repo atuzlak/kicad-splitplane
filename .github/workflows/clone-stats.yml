@@ -1,5 +1,6 @@
 # Daily: add the last 14 days of GitHub clone traffic to clones.json, and the
-# daily PyPI downloads (from pypistats.org) to pypi.json, both on the 'stats'
+# daily PyPI downloads (from pypistats.org) to pypi.json (kicad-splitplane) and
+# pypi-mcp.json (kicad-splitplane-mcp, the MCP server), all on the 'stats'
 # branch, which the web page reads (GitHub forgets clones after 14 days,
 # pypistats.org forgets downloads after 180 days). Also the downloads of the
 # plugin zips to downloads.json: the web page asks GitHub for them directly,
@@ -35,6 +36,8 @@ jobs:
           set -euo pipefail
           curl -sSf --retry 3 "https://pypistats.org/api/packages/kicad-splitplane/overall?mirrors=false" > pypi-recent.json
           python3 .github/pypi_stats.py stats/pypi.json < pypi-recent.json
+          curl -sSf --retry 3 "https://pypistats.org/api/packages/kicad-splitplane-mcp/overall?mirrors=false" > pypi-mcp-recent.json
+          python3 .github/pypi_stats.py stats/pypi-mcp.json < pypi-mcp-recent.json
       - name: Record the plugin downloads
         if: ${{ !cancelled() }}
         shell: bash
@@ -65,9 +68,9 @@ jobs:
         run: |
           set -euo pipefail
           # The "updated" time changes on every run; only commit when the
-          # numbers themselves changed (or pypi.json is new).
+          # numbers themselves changed (or a file is new).
           git add --intent-to-add -- *.json
-          if git diff --quiet -I '"updated":' -- clones.json pypi.json downloads.json; then
+          if git diff --quiet -I '"updated":' -- clones.json pypi.json pypi-mcp.json downloads.json; then
             echo "No new clones or downloads; nothing to commit."
             exit 0
           fi

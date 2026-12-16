@@ -75,7 +75,7 @@ the log and the written file paths.
 
 Warnings and what to do:
 - "via ... is trapped by other nets -> move it to ~(x, y)": move that via to
-  the suggested spot (or retry with a smaller res, e.g. 0.3).
+  the suggested spot (finer grids, 0.4 and 0.3 mm, have been tried already).
 - "split into N islands" / "cut the copper into N pieces": the net cannot be
   one zone with the current vias; move or add vias, or try another layer.
 - "has a neck narrower than ... mm": a thin spot that separates vias of this
@@ -84,6 +84,10 @@ Warnings and what to do:
   pad": not a warning. All vias of the net are joined at the full width.
 - "pad/via ... is not connected to its zone" / "zone runs over a ... pad/via":
   move the named via, or reduce gap.
+- "got no zone at all": the net's vias lie outside the board outline read from
+  Edge.Cuts, or in a keepout. The log names the outline that was read
+  ("board outline as read from Edge.Cuts: W x H mm ..."); if it is not the
+  board's edge, the outline was misread and the split cannot be trusted.
 - "no split can join the via/pad at (x, y) ... with copper W mm wide: ... only
   X mm fits, narrowest near (x, y)" or "no split can connect ...": not a
   shortcoming of this split. That net cannot be joined at min_neck even with
@@ -94,11 +98,13 @@ Warnings and what to do:
   or a smaller gap can help).
   Also returned as impossible: [{net, widest_mm, vias, near}].
 - "each net alone can be joined at W mm, so a split without these warnings may
-  exist": nothing proves the board impossible. Try res=0.3, or move vias.
+  exist": nothing proves the board impossible. Move vias of the warned nets
+  apart (finer grids have been tried already).
 - "clearance to other nets' pads and vias as in the design rules: X mm instead
   of Y mm", "copper that hangs on a neck and holds no via of its net is left
   out: NET A mm2", "paths settled among the nets", "zones grown width first",
-  "paths routed in another order of the nets": not warnings. The first split
+  "paths routed in another order of the nets", "on a finer grid (0.3 mm instead
+  of 0.5 mm) the split is better": not warnings. The first split
   had warnings, the tool tried again by itself and kept what was better. Where
   copper was left out, the preview shows an empty patch in that zone (a pocket
   behind a neck with no via in it); also returned as left_out_mm2. If the
@@ -111,8 +117,8 @@ ok=True means one connected zone per net. Afterwards tell the user to open the
 new board in KiCad, fill all zones (B) and run DRC; the tool cannot do that.
 
 Parameters (mm): gap between zones (0.5), edge clearance to the board edge
-(0.5), min_neck warning width (1.0), res grid resolution (0.5; 0.3-0.6 if vias
-get trapped). plain=True skips connecting the vias (faster, may give islands).
+(0.5), min_neck warning width (1.0), res grid resolution (0.5; if a split has warnings,
+0.4 and 0.3 are tried by themselves). plain=True skips connecting the vias (faster, may give islands).
 keep_old=True keeps existing zones of these nets on the layer (default: they
 are replaced).
 
