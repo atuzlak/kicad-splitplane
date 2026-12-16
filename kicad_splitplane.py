@@ -56,7 +56,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, polygonize, unary_union, voronoi_diagram
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 
 # =============================================================================
@@ -1023,9 +1023,10 @@ def connected_partition(seeds, outline, gap, edge, log, res=0.5, keepout=0.35,
 
     for n, (r, c) in failed:
         p = Point(cx[c], cy[r])
-        main = max(_parts(regions[n]), key=lambda q: q.area).buffer(-0.6)
+        parts = _parts(regions[n])                       # none if all of the net's room is keepout
+        main = max(parts, key=lambda q: q.area).buffer(-0.6) if parts else None
         msg = f"! {n}: via at ({p.x:.2f}, {p.y:.2f}) is trapped by other nets"
-        if not main.is_empty:
+        if main is not None and not main.is_empty:
             q = nearest_points(main, p)[0]
             msg += f" -> move it to ~({q.x:.2f}, {q.y:.2f}) ({p.distance(q):.1f} mm fanout)"
         log.append(msg)
@@ -1674,6 +1675,7 @@ def insert_zones(text, regions, layer, table, gap, clear=None):
     return text[:end] + zones + ")\n"
 
 
+FINER = (0.4, 0.3)    # grids of the last attempt, if a split on the given one has warnings (see compute)
 SUGGEST_HINT = "which net to take off this layer for a split without warnings? The suggest option finds out (--suggest; takes longer)"
 
 
@@ -1698,7 +1700,7 @@ class Result:
 def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             include_smd=False, plain=False, progress=None, smooth=True, keepouts=False,
             currents=None, copper_um=None, temp_rise=10.0, retry=True, clear=None, rules=None,
-            suggest=False) -> Result:
+            suggest=False, finer=True) -> Result:
     """Partition only; result.board_text is None. Raises ValueError on unusable input.
     retry=False: never grow the zones a second time (see connected_partition).
     keepouts=True leaves the layer's copper-pour keepout areas free: they are
@@ -1720,7 +1722,12 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
     suggest=True: if the split has warnings and three or more nets share the
     layer, it is computed again without each of them in turn, and the nets
     whose removal leaves no warning are named (Result.without, and the log).
-    The zones do not change; it takes one more split per net."""
+    The zones do not change; it takes one more split per net, on the given
+    grid and without the finer one below.
+    finer=True: if the split still has warnings after all other attempts, the
+    whole split is made again on a finer grid (FINER, 0.4 then 0.3 mm) and
+    kept if it is better; a split without warnings is never touched. Off with
+    retry=False and plain=True, and when res is that fine already."""
     log = []
     nets = list(dict.fromkeys(nets))
     given = dict(gap=gap, edge=edge, min_neck=min_neck, res=res, include_smd=include_smd, plain=plain, smooth=smooth,
@@ -1831,6 +1838,28 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
                                  temp_rise=temp_rise, inner=layer not in ("F.Cu", "B.Cu"), clear=clear)
         ok = ok and all(c["ok"] for c in checked.values())
         params.update(copper_um=um, temp_rise=temp_rise)
+    if finer and not ok and retry and not plain and res > FINER[-1] + 1e-9:
+        # The last attempt: the whole split again on a finer grid. Paths fit
+        # through passages the coarse grid closes, and borders run closer to
+        # the pads. Kept only if it is better; a split without warnings never
+        # gets here.
+        mine = (True, _worst(regions, [l for l in log if l.startswith("!")], nets, seeds, holes, used))
+        for fine in (f for f in FINER if f < res - 1e-9):
+            try:
+                f = compute(text, layer, nets, **{**given, "res": fine}, currents=currents or None, finer=False)
+            except Exception:                            # what there is stands
+                continue
+            theirs = (not f.ok, _worst(f.regions, [l for l in f.log if l.startswith("!")], nets, f.seeds, f.holes,
+                                       f.params["clear"]))
+            if theirs < mine:
+                mine = theirs
+                regions, ok, holes, params, areas, checked, impossible = (
+                    f.regions, f.ok, f.holes, f.params, f.keepouts, f.currents, f.impossible)
+                info = {"left_out": dict(f.left_out)}
+                log = f.log + [f"on a finer grid ({fine:g} mm instead of {res:g} mm) the "
+                                f"split is better{' and has no warnings' if f.ok else ''}"]
+                if f.ok:
+                    break
     without = None
     if suggest and not ok and len(nets) > 2:
         without = []
@@ -1844,7 +1873,8 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
             if stuck - {n}:
                 continue
             rest = [m for m in nets if m != n]
-            if compute(text, layer, rest, currents={m: a for m, a in currents.items() if m != n} or None, **given).ok:
+            if compute(text, layer, rest, currents={m: a for m, a in currents.items() if m != n} or None,
+                       finer=False, **given).ok:
                 without.append(n)
                 log.append(f"without {n} on {layer} ({counts[n]} vias/pads) the split of the other nets has no "
                            f"warnings: give {n} another layer, or tracks")
@@ -2206,12 +2236,12 @@ def main(argv=None):
     ap.add_argument("--gap", type=float, help="gap between zones [mm] (default 0.5)")
     ap.add_argument("--edge", type=float, help="clearance to board edge [mm] (default 0.5)")
     ap.add_argument("--min-neck", type=float, default=1.0, help="warn below this copper width [mm]")
-    ap.add_argument("--res", type=float, default=0.5, help="grid resolution [mm]; try 0.3-0.6 if vias get trapped")
+    ap.add_argument("--res", type=float, default=0.5, help="grid resolution [mm]; if the split has warnings, 0.4 and 0.3 are tried as well")
     ap.add_argument("--include-smd", action="store_true", help="use SMD pads as stand-in vias (preview before fanout)")
     ap.add_argument("--plain", action="store_true", help="skip connecting the vias (faster, may create islands)")
     ap.add_argument("--no-smooth", action="store_true", help="keep the raw grid outlines instead of smooth 45-degree ones")
     ap.add_argument("--no-retry", action="store_true",
-                    help="if the split has warnings, do not try growing the zones width first")
+                    help="if the split has warnings, do not try again (zones grown width first, other orders, a finer grid, ...)")
     ap.add_argument("--suggest", action="store_true",
                     help="if the split has warnings, also find out which single net to take off the layer "
                          "for a split without any (one more split per net)")

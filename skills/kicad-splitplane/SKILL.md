@@ -66,8 +66,8 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 
 | Warning | Meaning | What to do |
 |---|---|---|
-| `via at (x, y) is trapped by other nets -> move it to ~(x', y')` | The via is enclosed by other nets; no continuous zone can reach it. | Ask the user to move that via to the suggested position (fanout length is given). Retrying with `res=0.3` sometimes finds a path. |
-| `split into N islands on this layer` | The net cannot be one zone with the current via positions. | Move or add vias so the net's vias are grouped, or put the net on another layer. Try `res=0.3`. |
+| `via at (x, y) is trapped by other nets -> move it to ~(x', y')` | The via is enclosed by other nets; no continuous zone can reach it. | Ask the user to move that via to the suggested position (fanout length is given). The tool has already tried finer grids (0.4 and 0.3 mm) by itself. |
+| `split into N islands on this layer` | The net cannot be one zone with the current via positions. | Move or add vias so the net's vias are grouped, or put the net on another layer. |
 | `other nets' pads/vias cut the copper into N pieces (e.g. no room between header pins)` | A row of foreign pads (header, BGA) splits the zone after filling. | Move vias so the zone goes around the row, or reduce `gap` if the design rules allow. |
 | `has a neck narrower than W mm` | The zone gets thin between two of its own vias (current bottleneck). | Move vias to give it room, or accept it for a low current. Not an error by itself. |
 | `NET: narrower than W mm in places, but only towards copper without a via or pad of NET; all of them are joined at W mm` | Not a warning: the thin spot leads to an empty pocket, between connector pins for example. | Nothing. |
@@ -77,12 +77,13 @@ Each warning names the net and usually a position in mm (KiCad coordinates).
 | `NET: I A needs W mm (...), but between its vias the zone narrows to about X mm` | With `currents`: the zone is thinner than IPC-2221 asks for that current. | Move vias to give the zone room, or accept it if the current is a short peak. The estimate is on the safe side for a plane. Check the copper thickness (`copper_um`): inner layers are often 17.5 µm. |
 | `zones grown width first (...)` or `paths routed again with a wider berth, zones grown width first (...)` | Not a warning: the first split had warnings, the tool tried again by itself and this split is the better one. | Nothing. The warnings that are still listed are the ones that remain. |
 | `paths routed in another order of the nets (...), zones grown width first (...)` | Not a warning: the split still had warnings after the attempts above, another routing order of the nets gave a better one. | Nothing. |
-| `paths settled among the nets, zones grown width first (...)` | Not a warning: the last attempt, in which no net is routed first, gave a better split. | Nothing. |
+| `paths settled among the nets, zones grown width first (...)` | Not a warning: the attempt in which no net is routed first gave a better split. | Nothing. |
+| `on a finer grid (0.3 mm instead of 0.5 mm) the split is better` | Not a warning: the last attempt, the whole split again on a grid of 0.4 or 0.3 mm, gave a better split. | Nothing. |
 | `copper that hangs on a neck and holds no via of its net is left out: NET A mm2` | Not a warning: a pocket of copper behind a neck held no via, so it was cut out of the zone and that neck is gone. The area stays empty (visible in the preview). Also in the result as `left_out_mm2`. | Nothing. Mention the empty patch to the user if it is large. |
 | `clearance to other nets' pads and vias as in the design rules: X mm instead of Y mm (...)` | Not a warning: the split had warnings with the usual clearance (half the gap), the board's design rules allow less, and with that the same zones check out better. The zones are written with X mm. Also in the result as `clearance`. | Nothing. |
 | `design rules: the nets' clearance is X mm, more than the Y mm the zones would ask for ...` or `design rules: N pad(s)/via(s) of net classes that ask for more clearance ...` | Not a warning: KiCad fills with the larger clearance, so the tool plans and checks with it. | Nothing. |
 | `NET: no split can join the via/pad at (x, y) to the rest of NET with copper W mm wide: ... only X mm fits, narrowest near (x, y)` or `NET: no split can connect the via/pad at (x, y) on this layer` | Not a warning but a proof: that net cannot be joined at `min_neck` even with the whole layer to itself, so no other split, grid or retry option can fix the warnings about that via. It holds for the clearance named in the message. Also in the result as `impossible` (`net`, `widest_mm`, `vias`, `near`). | Do not retry with other options. Move the named via towards open space (away from the spot named after "narrowest near"), put the net on another layer, or tell the user that X mm is what fits and let them accept the neck. If the message ends with "the design rules allow Z mm", less clearance is allowed: `use_rules=True` uses it. If it says "use a smaller gap if the design rules allow", there is no project file and only the user can say. |
-| `each net alone can be joined at W mm, so a split without these warnings may exist; the tool did not find one and cannot tell` | Nothing proves the board impossible: the warnings may be the tool's. | Try `res=0.3`, or move vias of the warned nets apart. |
+| `each net alone can be joined at W mm, so a split without these warnings may exist; the tool did not find one and cannot tell` | Nothing proves the board impossible: the warnings may be the tool's. | Move vias of the warned nets apart. Finer grids (0.4 and 0.3 mm) have already been tried. |
 | `via/pad at (x, y) lies in a keepout area` | With `keepouts=True`: a via of the net sits where copper pours are forbidden. | Move the via out of the keepout, or check the keepout's layers in KiCad. |
 
 Errors (no result, `ok: false` with `error`):
@@ -102,7 +103,7 @@ Errors (no result, `ok: false` with `error`):
 | `gap` | 0.5 mm | Copper gap between zones (should satisfy the board's clearance rules) |
 | `edge` | 0.5 mm | Clearance to the board edge |
 | `min_neck` | 1.0 mm | Warn below this copper width |
-| `res` | 0.5 mm | Grid resolution; 0.3-0.6 if vias get trapped (smaller is slower) |
+| `res` | 0.5 mm | Grid resolution (smaller is slower). If a split has warnings, 0.4 and 0.3 mm are tried by themselves |
 | `include_smd` | false | SMD pads as stand-in vias (preview before fanout) |
 | `plain` | false | Fast plain Voronoi, may create islands; only for a quick look |
 | `keep_old` | false | Keep existing zones of these nets on the layer (default: replaced) |

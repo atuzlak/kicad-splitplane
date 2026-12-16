@@ -67,6 +67,19 @@ def test_keepout_hole_and_footprint_zone():
     assert b.contains(Point(50, 50))          # footprint zones are in board coordinates
 
 
+def test_net_entirely_in_a_keepout_is_reported_not_a_crash(demo_text):
+    # All of +1V8's vias inside a keepout: the net has no room left, and its
+    # trapped vias have no zone to move towards (crashed up to 0.11.0).
+    seeds = sp.collect_seeds(sp.parse_sexpr(demo_text), "In2.Cu", set(NETS))
+    v = [(x, y) for x, y, n in seeds if n == "+1V8"]
+    x0, y0 = min(x for x, _ in v) - 1.5, min(y for _, y in v) - 1.5
+    x1, y1 = max(x for x, _ in v) + 1.5, max(y for _, y in v) + 1.5
+    text = _with(demo_text, _keepout('(layer "In2.Cu")', [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
+    r = sp.compute(text, "In2.Cu", NETS, keepouts=True)
+    assert not r.ok
+    assert any(l.startswith("! +1V8:") and "keepout" in l for l in r.log)
+
+
 def test_keepouts_off_by_default_changes_nothing(demo_text):
     text = _with(demo_text, _keepout('(layer "In2.Cu")', STRIP))
     plain = sp.compute(text, "In2.Cu", NETS)
@@ -226,9 +239,10 @@ def test_dead_ends_are_left_out_only_if_that_is_better(monkeypatch):
     # a real neck stays a warning: both sides of the opening hold a via of +5V
     r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"])
     assert not r.ok and not r.left_out and "left_out_mm2" not in sp.summary(r)
-    # with the switch off, the pocket stays and so does its neck
+    # with the switch off, the pocket stays and so does its neck (on the given
+    # grid: a finer one, the last attempt, finds a split as well)
     monkeypatch.setattr(sp, "DEAD_ENDS", False)
-    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.1))
+    r = sp.compute(_wall(), "In2.Cu", ["+5V", "+3V3"], rules=_rules(0.1), finer=False)
     assert not r.ok and not r.left_out and r.params["clear"] == 0.25
 
 
