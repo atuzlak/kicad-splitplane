@@ -183,7 +183,8 @@ r.currents           # {"5V": {"amps": 3, "needs_mm": 3.56, "narrowest_mm": None
 
 ## Tips and limitations
 
-- A clean split is not always found. Of 122 open-source boards, 73 come out with no warning, and 97.2% of the supply vias are joined to their net's main zone (version 0.12.0). On test boards that are known to have a split, 98 to 100% are solved. The warnings say what is left and where, and where the tool can prove that no split joins a net at `--min-neck`, it says so. With three or more nets, `--suggest` names the net to take off the layer.
+- A clean split is not always found. Of 122 open-source boards, 73 come out with no warning, and 97.2% of the supply vias are joined to their net's main zone (version 0.12.0); of 584 further boards that no earlier run had seen, 393. On test boards that are known to have a split, 98 to 100% are solved. The warnings say what is left and where, and where the tool can prove that no split joins a net at `--min-neck`, it says so. With three or more nets, `--suggest` names the net to take off the layer.
+- The board outline is read from the drawings on Edge.Cuts. An edge drawn partly inside footprints or with curves, or two boards in one file, can be misread; then the log says that a net got no zone at all and gives the size of the outline that was read.
 - Tracks and other zones that are already on the layer are not looked at, so KiCad's fill can still cut a zone there.
 - Awkward zones usually mean awkward via placement. Keep each net's vias grouped and use short fanout tracks.
 - Signals on the neighbouring layer use the split plane as return path; avoid routing them across the gaps.
@@ -201,7 +202,7 @@ The tool is a heuristic: when it fails, it cannot say whether the board has no s
 - [proof/](proof/): the NP-hardness proof, as a [ten-page note](proof/split-two-nets.pdf) and a Lean 4 proof of its main equivalence ([doi:10.5281/zenodo.25015271](https://doi.org/10.5281/zenodo.25015271)). Not peer-reviewed.
 - [bench/](bench/): the benchmark behind those numbers. `bench/splitbench.py` generates boards with a known valid split (among them the street boards of the hardness proof) and random boards, `bench/realboards.py` runs the tool on open-source boards from GitHub.
 
-In short: all of the test boards with a known split are solved when there is about three times the minimum width of room, 97.7% when there is twice (0.6.0: 98% and 73%), and 99.9% of the street boards. Of 122 real boards from GitHub, 73 pass without a warning (64 before version 0.12.0, which makes the split again on a finer grid when warnings remain), and 97% of all supply vias are joined to their net's zone. The larger runs, which compare versions and settings on many boards, were made on ETH Zurich's Euler cluster.
+In short: all of the test boards with a known split are solved when there is about three times the minimum width of room, 97.7% when there is twice (0.6.0: 98% and 73%), and 99.9% of the street boards. Of 122 real boards from GitHub, 73 pass without a warning (64 before version 0.12.0, which makes the split again on a finer grid when warnings remain), and 97% of all supply vias are joined to their net's zone; of 584 further boards that no earlier run had seen, 393 (0.11.0: 344). The larger runs, which compare versions and settings on many boards, were made on ETH Zurich's Euler cluster.
 
 ## Tests
 

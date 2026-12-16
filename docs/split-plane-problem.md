@@ -921,7 +921,64 @@ boards that failed in 0.11.0 pass with them, instead of 69. On the real
 boards they solve none more, and a board that keeps its warnings takes
 about twice as long again. So they are not used. Leaving out the 0.4 mm
 grid saves 30% of the time but solves 32 boards fewer, two of them real.
-None of the runs ran out of time or crashed.
+None of the runs ran out of time or crashed. On the new boards below the
+picture is less clear: of the 186 that keep warnings in 0.12.0, 13 pass on
+0.25 or 0.2 mm alone (11 on 0.2 mm), although on about 50 those grids join
+fewer vias than 0.12.0. Kept only where better, they would take about 2.3
+times as long on these boards. That is left to a later version.
+
+**On 841 boards never used before.** After the version was built, it was
+run on real boards that no earlier measurement had seen: 841 KiCad boards
+with inner layers from other GitHub repositories than the 150 above (median
+1 star, 89 with 10 or more), each split by every version from 0.8.0 to
+0.12.0 on the Euler cluster (25 core hours, none ran out of time). 584 of
+them have at least two supply nets with vias; the layer and the nets are
+chosen as for the 150. On the 570 that every version splits without an
+error:
+
+| | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.12.0 |
+|---|---|---|---|---|---|
+| Boards that pass with no warning | 137 (24.0%) | 147 (25.8%) | 220 (38.6%) | 340 (59.6%) | 388 (68.1%) |
+| Supply vias joined to their net's main zone | 96.1% | 96.4% | 96.6% | 96.6% | 97.9% |
+| Boards where every via is joined | 434 | 443 | 452 | 452 | 472 |
+| Boards with a neck warning | 421 | 412 | 326 | 189 | 157 |
+| Processor time, all 570 boards | 1.7 h | 2.9 h | 2.8 h | 2.8 h | 7.2 h |
+
+From 0.11.0 to 0.12.0, 48 boards pass newly and none stops passing; on 67
+boards more vias are joined, 331 in all, and on none fewer. The gain is
+largest with many nets: of the boards with 6 nets 29 of 72 pass instead of
+18, of those with 2 nets 208 of 258 instead of 197. Boards that pass in
+0.11.0 take as long as before; the others take 3.3 times as long (median, at
+most 5.7 times; the slowest took 25 minutes). Of the 158 boards whose
+designer had split the same layer by hand, the tool joins every via on 125,
+the hand-made splits on 42 (vias joined: 97.7% against 81.5%). Not every
+earlier version was better than the one before on every board: in 0.10.0
+two boards lost vias (one of 36, four of 30), and in 0.11.0 two boards
+stopped passing, one of which passes again in 0.12.0. Counting all 584
+boards, 0.12.0 passes 393 (67.3%) and joins every via on 478.
+
+**A net with no zone at all.** On five of the new boards the vias of the
+split nets lie outside the board outline as the tool reads it from
+Edge.Cuts. On four of them the outline is misread: KiCad reads a board of
+96 by 83 mm, for example, where the tool reads a closed drawing of 36 by
+12 mm; their edges are drawn partly inside footprints or with curves, or the
+file holds two boards. On the fifth the vias do lie outside the board. Up to
+0.11.0 each of these boards ended in an error. Before the fix below, 0.12.0
+still did on three of them and passed the other two with no via joined: the
+check measures the distance from each via to its net's copper, and with no
+copper at all that distance is not a number, which passed the test. Now a
+net that gets no zone at all is a warning, followed by the outline that was
+read:
+
+```
+! +5V: got no zone at all; are its pads/vias inside the board outline (Edge.Cuts)?
+board outline as read from Edge.Cuts: 36.0 x 11.8 mm, from (...) to (...)
+```
+
+No other board of the 991 real boards that can be read has a net without a
+via inside the outline, so no other result changes; the numbers above are
+with the fix. Reading such outlines as KiCad does is left to a later
+version.
 
 ### 6.12 Reproduce
 
@@ -958,11 +1015,17 @@ warnings `was` repeats them. For version 0.12.0 every board with warnings in
 0.11.0 was run again with the finer grid; its row carries the warnings of
 0.11.0 in `was`. `grids.jsonl` holds the comparison of grids in 6.11: for
 each of these boards the outcome and processor time on every grid alone.
+`new-boards.jsonl` holds the 841 boards never used before: for each the
+repository, the file, the branch and, for every version from 0.8.0 to
+0.12.0 (and 0.25 and 0.2 mm alone where 0.12.0 has warnings), the outcome as
+in `real.jsonl`. For the five boards of the fix above, the row of 0.12.0 is
+the run with the final code.
 
 The runs that compare versions or settings on many boards (6.10, 6.11) were
 made on ETH Zurich's Euler cluster, as Slurm array jobs with one core per
-board, 73 core hours in all; the real boards of 6.11 were run again on a
-laptop with the final code.
+board: 73 core hours before 0.12.0 was built and 25 for the new boards, 98 in
+all. The 122 real boards of 6.11 were run again on a laptop with the final
+code.
 
 ## 7. References
 
