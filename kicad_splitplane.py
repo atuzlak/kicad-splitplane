@@ -1172,7 +1172,10 @@ def tidy(cells, usable, gap, keep, holes=(), min_neck=1.0, tolerances=(), patch=
     pieces = sum(len(_parts(g)) for g in raw.values())
     for tol in tolerances:
         try:
-            simple = coverage_simplify([cells[n] for n in nets], tolerance=tol, simplify_boundary=False)
+            # A net that got no room at all has an empty cell of no polygon
+            # type, which coverage_simplify refuses: pass it as an empty polygon.
+            simple = coverage_simplify([cells[n] if not cells[n].is_empty else Polygon() for n in nets],
+                                       tolerance=tol, simplify_boundary=False)
             cover = {n: _octilinear(g) for n, g in zip(nets, simple)}
             area = Polygon()
             for _ in range(3):
@@ -1240,6 +1243,13 @@ def check(regions, seeds, min_neck, log, holes=(), gap=0.5, thermal_gap=0.5, cle
     clear = gap / 2 if clear is None else clear
     for net, r in sorted(regions.items()):
         parts = _parts(r)
+        if not parts and any(n == net for *_, n in seeds):
+            # Nothing to measure (the distance to empty copper is not a
+            # number), so say it: typically the vias lie outside the outline
+            # read from Edge.Cuts, or in a keepout.
+            ok = False
+            log.append(f"! {net}: got no zone at all; are its pads/vias inside the board outline (Edge.Cuts)?")
+            continue
         if len(parts) > 1:
             ok = False
             log.append(f"! {net}: split into {len(parts)} islands on this layer")
@@ -1813,6 +1823,10 @@ def compute(text, layer, nets, gap=0.5, edge=0.5, min_neck=1.0, res=0.5,
         lines = _harmless_necks(regions, seeds, min_neck, lines, holes, gap, clear)
         clean = not any(l.startswith("!") for l in lines)
     log += lines
+    if any("got no zone at all" in l for l in lines):    # the outline may be misread: show it
+        x0, y0, x1, y1 = outline.bounds
+        log.append(f"board outline as read from Edge.Cuts: {x1 - x0:.1f} x {y1 - y0:.1f} mm, "
+                   f"from ({x0:.1f}, {y0:.1f}) to ({x1:.1f}, {y1:.1f})")
     ok = clean and not any(l.startswith("!") and "keepout" in l for l in log)
     impossible = []
     if not clean and min_neck:

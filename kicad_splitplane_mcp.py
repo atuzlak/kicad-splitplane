@@ -84,6 +84,10 @@ Warnings and what to do:
   pad": not a warning. All vias of the net are joined at the full width.
 - "pad/via ... is not connected to its zone" / "zone runs over a ... pad/via":
   move the named via, or reduce gap.
+- "got no zone at all": the net's vias lie outside the board outline read from
+  Edge.Cuts, or in a keepout. The log names the outline that was read
+  ("board outline as read from Edge.Cuts: W x H mm ..."); if it is not the
+  board's edge, the outline was misread and the split cannot be trusted.
 - "no split can join the via/pad at (x, y) ... with copper W mm wide: ... only
   X mm fits, narrowest near (x, y)" or "no split can connect ...": not a
   shortcoming of this split. That net cannot be joined at min_neck even with

@@ -80,6 +80,21 @@ def test_net_entirely_in_a_keepout_is_reported_not_a_crash(demo_text):
     assert any(l.startswith("! +1V8:") and "keepout" in l for l in r.log)
 
 
+def test_net_outside_the_outline_is_a_warning_not_ok():
+    # B's vias all lie outside the outline read from Edge.Cuts: B gets no zone
+    # at all. That was "OK" in 0.12.0 before this check (a distance to empty
+    # copper is not a number) and a crash in tidy() when smoothing.
+    head = ('(kicad_pcb (version 20240108) (generator "t")\n(layers (0 "F.Cu" signal) (2 "In2.Cu" power) '
+            '(31 "B.Cu" signal) (44 "Edge.Cuts" user))\n(gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))\n')
+    vias = "".join(f'(via (at {x} {y}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "{n}"))\n'
+                   for x, y, n in [(5, 5, "A"), (25, 5, "A"), (15, 15, "A"), (55, 5, "B"), (75, 15, "B")])
+    r = sp.compute(head + vias + ")\n", "In2.Cu", ["A", "B"])
+    assert not r.ok
+    assert any(l.startswith("! B: got no zone at all") for l in r.log)
+    assert not any(l.startswith("! A:") for l in r.log)
+    assert "board outline as read from Edge.Cuts: 30.0 x 20.0 mm, from (0.0, 0.0) to (30.0, 20.0)" in r.log
+
+
 def test_keepouts_off_by_default_changes_nothing(demo_text):
     text = _with(demo_text, _keepout('(layer "In2.Cu")', STRIP))
     plain = sp.compute(text, "In2.Cu", NETS)

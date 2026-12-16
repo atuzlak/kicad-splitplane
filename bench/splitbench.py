@@ -334,7 +334,8 @@ def classify(log):
         if not line.startswith("!"):
             continue
         for key, name in (("trapped", "trapped"), ("islands", "islands"), ("cut the copper", "cut"),
-                          ("not connected", "unconnected"), ("neck", "neck"), ("runs over", "overlap")):
+                          ("not connected", "unconnected"), ("neck", "neck"), ("runs over", "overlap"),
+                          ("no zone at all", "empty")):
             if key in line:
                 kinds.add(name)
     return sorted(kinds)
