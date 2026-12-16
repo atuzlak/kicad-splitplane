@@ -1510,51 +1510,51 @@
 {"family": "streets", "seed": 16, "vias": 11, "ok": true, "kinds": [], "t": 4.01, "k": 4, "nx": 9, "ny": 7, "style": "blob", "density": 0.15}
 {"family": "streets", "seed": 5, "vias": 25, "ok": true, "kinds": [], "t": 2.53, "k": 4, "nx": 9, "ny": 7, "style": "blob", "density": 0.4}
 {"family": "streets", "seed": 27, "vias": 11, "ok": true, "kinds": [], "t": 3.44, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15}
-{"family": "streets", "seed": 17, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 3.68, "left_out": true}
-{"family": "streets", "seed": 22, "vias": 9, "k": 4, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 4.55, "left_out": true}
-{"family": "streets", "seed": 12, "vias": 13, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 5.59, "left_out": true}
-{"family": "streets", "seed": 19, "vias": 12, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 6.64}
-{"family": "streets", "seed": 1, "vias": 8, "k": 3, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 2.75}
-{"family": "streets", "seed": 26, "vias": 12, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 11.61}
-{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 4.65, "left_out": true}
-{"family": "streets", "seed": 15, "vias": 14, "k": 4, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 8.94, "left_out": true}
-{"family": "streets", "seed": 6, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 16.67, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 18, "vias": 25, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 10.67, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 28, "vias": 15, "k": 4, "nx": 7, "ny": 5, "style": "blob", "density": 0.4, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 8.18}
-{"family": "streets", "seed": 14, "vias": 25, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 21.97, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 8, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 15.24, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 22, "vias": 15, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 8.01}
-{"family": "streets", "seed": 28, "vias": 16, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 8.96, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 3, "vias": 8, "k": 4, "nx": 5, "ny": 4, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 1.45, "left_out": true}
-{"family": "streets", "seed": 9, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 12.36, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 18, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 2.71, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 1.57, "left_out": true}
-{"family": "streets", "seed": 1, "vias": 26, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 25.42, "width_first": true}
-{"family": "streets", "seed": 12, "vias": 8, "k": 4, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 3.76, "left_out": true}
-{"family": "streets", "seed": 4, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 9.63, "width_first": true}
-{"family": "streets", "seed": 1, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands", "neck"], "ok": true, "kinds": [], "t": 14.85, "width_first": true, "settled": true, "left_out": true}
-{"family": "streets", "seed": 10, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 18.41, "left_out": true}
-{"family": "streets", "seed": 20, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 14.96}
-{"family": "streets", "seed": 20, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 4.44, "left_out": true}
-{"family": "streets", "seed": 12, "vias": 6, "k": 3, "nx": 5, "ny": 4, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 1.29, "left_out": true}
-{"family": "streets", "seed": 3, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 17.71, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 2, "vias": 15, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 5.24, "left_out": true}
-{"family": "streets", "seed": 28, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 3.95, "left_out": true}
-{"family": "streets", "seed": 24, "vias": 10, "k": 4, "nx": 5, "ny": 4, "style": "blob", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 3.43, "left_out": true}
-{"family": "streets", "seed": 17, "vias": 11, "k": 3, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 5.36, "width_first": true}
-{"family": "streets", "seed": 7, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 5.8, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 3.78, "left_out": true}
-{"family": "streets", "seed": 2, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 7.3, "left_out": true}
-{"family": "streets", "seed": 12, "vias": 16, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 7.63}
-{"family": "streets", "seed": 28, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 13.99, "left_out": true}
-{"family": "streets", "seed": 15, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 20.96, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 29, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 6.09, "left_out": true}
-{"family": "streets", "seed": 17, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 3.57, "left_out": true}
-{"family": "streets", "seed": 0, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 22.14, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 12, "vias": 15, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": false, "kinds": ["islands"], "t": 9.34, "width_first": true}
-{"family": "streets", "seed": 7, "vias": 13, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 4.21, "left_out": true}
-{"family": "streets", "seed": 0, "vias": 17, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 5.57, "width_first": true}
-{"family": "streets", "seed": 6, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 1.88, "left_out": true}
-{"family": "streets", "seed": 13, "vias": 28, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 16.79, "width_first": true, "left_out": true}
-{"family": "streets", "seed": 2, "vias": 16, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.4, "was": ["neck"], "ok": true, "kinds": [], "t": 4.38, "left_out": true}
-{"family": "streets", "seed": 13, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 5.47, "width_first": true, "other_order": true, "left_out": true}
+{"family": "streets", "seed": 17, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 3.68, "left_out": true}
+{"family": "streets", "seed": 22, "vias": 9, "k": 4, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 4.55, "left_out": true}
+{"family": "streets", "seed": 12, "vias": 13, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 5.59, "left_out": true}
+{"family": "streets", "seed": 19, "vias": 12, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 1.22}
+{"family": "streets", "seed": 1, "vias": 8, "k": 3, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 0.5, "width_first": true}
+{"family": "streets", "seed": 26, "vias": 12, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 2.68, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 4.65, "left_out": true}
+{"family": "streets", "seed": 15, "vias": 14, "k": 4, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 8.94, "left_out": true}
+{"family": "streets", "seed": 6, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 16.67, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 18, "vias": 25, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 10.67, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 28, "vias": 15, "k": 4, "nx": 7, "ny": 5, "style": "blob", "density": 0.4, "was": ["islands"], "ok": true, "kinds": [], "t": 1.23, "width_first": true}
+{"family": "streets", "seed": 14, "vias": 25, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 21.97, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 8, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 15.24, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 22, "vias": 15, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 2.48}
+{"family": "streets", "seed": 28, "vias": 16, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 8.96, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 3, "vias": 8, "k": 4, "nx": 5, "ny": 4, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 1.45, "left_out": true}
+{"family": "streets", "seed": 9, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "ok": true, "kinds": [], "t": 12.36, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 18, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 2.71, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 1.57, "left_out": true}
+{"family": "streets", "seed": 1, "vias": 26, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["islands"], "ok": true, "kinds": [], "t": 3.57}
+{"family": "streets", "seed": 12, "vias": 8, "k": 4, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 3.76, "left_out": true}
+{"family": "streets", "seed": 4, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["neck"], "ok": true, "kinds": [], "t": 1.5, "width_first": true}
+{"family": "streets", "seed": 1, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 14.85, "width_first": true, "settled": true, "left_out": true}
+{"family": "streets", "seed": 10, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "ok": true, "kinds": [], "t": 18.41, "left_out": true}
+{"family": "streets", "seed": 20, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "was": ["islands"], "ok": true, "kinds": [], "t": 2.06}
+{"family": "streets", "seed": 20, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 4.44, "left_out": true}
+{"family": "streets", "seed": 12, "vias": 6, "k": 3, "nx": 5, "ny": 4, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 1.29, "left_out": true}
+{"family": "streets", "seed": 3, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 17.71, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 2, "vias": 15, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 5.24, "left_out": true}
+{"family": "streets", "seed": 28, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 3.95, "left_out": true}
+{"family": "streets", "seed": 24, "vias": 10, "k": 4, "nx": 5, "ny": 4, "style": "blob", "density": 0.4, "ok": true, "kinds": [], "t": 3.43, "left_out": true}
+{"family": "streets", "seed": 17, "vias": 11, "k": 3, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 0.81, "width_first": true}
+{"family": "streets", "seed": 7, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 5.8, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 16, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 3.78, "left_out": true}
+{"family": "streets", "seed": 2, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 7.3, "left_out": true}
+{"family": "streets", "seed": 12, "vias": 16, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["islands"], "ok": true, "kinds": [], "t": 1.64, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 28, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 13.99, "left_out": true}
+{"family": "streets", "seed": 15, "vias": 25, "k": 4, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 20.96, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 29, "vias": 14, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 6.09, "left_out": true}
+{"family": "streets", "seed": 17, "vias": 12, "k": 6, "nx": 5, "ny": 4, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 3.57, "left_out": true}
+{"family": "streets", "seed": 0, "vias": 26, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.4, "ok": true, "kinds": [], "t": 22.14, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 12, "vias": 15, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "was": ["islands"], "ok": true, "kinds": [], "t": 1.25, "width_first": true}
+{"family": "streets", "seed": 7, "vias": 13, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.15, "ok": true, "kinds": [], "t": 4.21, "left_out": true}
+{"family": "streets", "seed": 0, "vias": 17, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.4, "was": ["neck"], "ok": false, "kinds": ["neck"], "t": 3.66, "width_first": true}
+{"family": "streets", "seed": 6, "vias": 12, "k": 6, "nx": 7, "ny": 5, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 1.88, "left_out": true}
+{"family": "streets", "seed": 13, "vias": 28, "k": 6, "nx": 9, "ny": 7, "style": "blob", "density": 0.4, "ok": true, "kinds": [], "t": 16.79, "width_first": true, "left_out": true}
+{"family": "streets", "seed": 2, "vias": 16, "k": 6, "nx": 7, "ny": 5, "style": "blob", "density": 0.4, "ok": true, "kinds": [], "t": 4.38, "left_out": true}
+{"family": "streets", "seed": 13, "vias": 13, "k": 6, "nx": 9, "ny": 7, "style": "maze", "density": 0.15, "ok": true, "kinds": [], "t": 5.47, "width_first": true, "other_order": true, "left_out": true}
