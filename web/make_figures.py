@@ -50,9 +50,10 @@ def main():
 
 
 def open_problem():
-    """A board with mixed nets where the tool's best attempt cuts a via off, and
-    nobody can tell whether a split exists (bench/splitbench.py: clustered,
-    3 nets with 10 vias each, seed 17)."""
+    """A board with mixed nets where the tool's best attempt joins a via only
+    through a strip thinner than the minimum width, and nobody can tell
+    whether a split exists (bench/splitbench.py: clustered, 3 nets with 10
+    vias each, seed 17)."""
     sys.path.insert(0, os.path.join(ROOT, "bench"))
     import splitbench
 
@@ -71,12 +72,17 @@ def open_problem():
     ax.set_xlabel("x [mm]")
     ax.set_ylabel("y [mm]")
     ax.legend(loc="lower left", fontsize=8, framealpha=0.9)
-    sp.draw(found, axes[1], "kicad-splitplane: one V3 via stays cut off")
+    sp.draw(found, axes[1], "kicad-splitplane: one V3 via only through a thin strip")
     axes[1].legend(loc="lower left", fontsize=8, framealpha=0.9)
-    for region in found.regions.values():                # mark the pieces that are cut off
-        for piece in sorted(sp._parts(region), key=lambda q: -q.area)[1:]:
-            c = piece.centroid
-            axes[1].plot(c.x, c.y, "o", ms=30, mfc="none", mec="#d62728", mew=2.2, zorder=9)
+    mark = []
+    for region in found.regions.values():
+        mark += [q.centroid for q in sorted(sp._parts(region), key=lambda q: -q.area)[1:]]   # pieces cut off
+        wide = sp._parts(region.buffer(-0.5).buffer(0.5))
+        if len(wide) > len(sp._parts(region)):           # a neck: thin copper between two wide parts
+            thin = region.difference(sp.unary_union(wide).buffer(0.01))
+            mark += [q.centroid for q in sp._parts(thin) if sum(q.buffer(0.05).intersects(w) for w in wide) >= 2]
+    for c in mark:
+        axes[1].plot(c.x, c.y, "o", ms=30, mfc="none", mec="#d62728", mew=2.2, zorder=9)
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
