@@ -494,15 +494,13 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 // 1,234 KiCad plugin installs, 302 installs from PyPI and 89 clones on
 // GitHub." KiCad plugin installs: KiCad's Plugin and Content Manager and
 // manual downloads (Install from File) both fetch the release zip from
-// GitHub, which counts them together. The MCP server (kicad-splitplane-mcp
-// on PyPI) is named after the total but not added to it: installing it
-// installs the PyPI package kicad-splitplane as well. GitHub answers 60 requests an hour per
+// GitHub, which counts them together. GitHub answers 60 requests an hour per
 // address, and on a shared network (mobile, university) that is often used
 // up; then the count of the daily workflow in downloads.json is shown,
 // at most a day old. PyPI and clones: their sources forget old days
 // (pypistats.org after 180, GitHub after 14) and pypistats.org cannot be read
-// from a browser, so a daily workflow records them in pypi.json,
-// pypi-mcp.json and clones.json on the 'stats' branch. Each part is left out if its source is
+// from a browser, so a daily workflow records them in pypi.json and
+// clones.json on the 'stats' branch. Each part is left out if its source is
 // unreachable.
 (function () {
   var parts = [
@@ -527,10 +525,6 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
       el.append(fmt(c) + " " + (c === 1 ? p.one : p.many) + p.where);
     });
     el.append(".");
-    if (counts.mcp) {
-      el.append(" The MCP server: " + fmt(counts.mcp) + (counts.mcp === 1 ? " install" : " installs") +
-                " from PyPI (not in the total, as each brings the PyPI package along).");
-    }
     el.hidden = false;
   }
   function set(key, n) { if (n) { counts[key] = n; render(); } }
@@ -551,7 +545,6 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
     })
     .catch(function () {});
   json(stats + "pypi.json").then(function (d) { set("pypi", d.count); }).catch(function () {});
-  json(stats + "pypi-mcp.json").then(function (d) { set("mcp", d.count); }).catch(function () {});
   json(stats + "clones.json").then(function (d) { set("clones", d.count); }).catch(function () {});
 })();
 </script>
