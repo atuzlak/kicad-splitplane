@@ -428,20 +428,21 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 </ul>
 
 <h2 id="changes">Changes</h2>
-<ul>
-  <li><strong>0.12.0</strong>: when a split still has warnings after all other attempts, it is made again on a finer grid, 0.4 and then 0.3&nbsp;mm, and kept if it is better: on the coarse grid a path through a passage with just enough room can come out a fraction of a millimetre too thin. 73 of the 122 real test boards now pass without a warning instead of 64, and every via is joined on 92 instead of 84. The test boards with a known split go from 97.9% to 99.3% solved, the random ones from 72% to 77% and from 46% to 50%. No board gets worse, and a split without warnings comes out exactly as before. A board that still has warnings takes about four times as long (<code>--no-retry</code> switches the extra attempts off). This was measured beforehand on ETH Zurich's Euler cluster: all 1,428 test and real boards with warnings in 0.11.0, with and without the new attempt, and once on each grid alone (about 50 core hours). Grids finer than 0.3&nbsp;mm solve no more real boards, so they are not used. KiCad's own fill joins all vias at the full width on 8 of the 9 real boards that pass newly; the ninth has a keepout area on the layer, which the tool leaves free only with <code>--keepouts</code>. With that option, a net whose vias all lie in a keepout area no longer ends in an error. Run afterwards on 841 real boards that no earlier run had seen (Euler, 25 core hours): 393 of the 584 that can be split pass (0.11.0: 344), and no board gets worse. That run also found boards whose vias lie outside the board outline as read from Edge.Cuts (on four of five the outline is misread): a net that gets no zone at all is now a warning, with the outline that was read, instead of an error or an OK with no via joined.</li>
-  <li><strong>0.11.0</strong>: a zone that gets thin only on the way to copper without any of its vias, an empty pocket between connector pins for example, is no longer a warning, as long as all vias of the net are joined at the full width; the log notes it instead. Together with the next change, 64 of the 122 real test boards now pass without a warning instead of 38. The zones are exactly as before. Cut-outs inside the board are now read too (round holes, further rectangles and polygons, and cut-outs drawn in a footprint): until now the tool planned copper across them, and on a board with its outline drawn from lines and a rectangle inside, it took the rectangle for the board. The outline changes on 14 of the real test boards and matches the one KiCad builds on all of them; one more board passes. KiCad's own fill joins all vias at the full width on all 26 boards that pass newly. New option <code>--suggest</code> (also in the plugin dialog and the MCP server): if three or more nets share the layer and warnings remain, the tool names the net to take off it so that the others split without warnings. That is the case on 20 of the 39 real test boards where it applies; it takes about three times as long as the split, so it is off by default.</li>
-  <li><strong>0.10.0</strong>: three more steps when warnings remain, and a faster check. Copper that hangs on a neck and holds no via of its net is left out of the zone, so a dead end no longer counts as a neck. In a last attempt the nets settle their paths among themselves instead of being routed one after the other. And the clearance to other nets' pads and vias follows the design rules in the board's project file by itself: never less than KiCad keeps, and the clearance of the rules where that removes warnings (<code>--no-rules</code> switches it off). 38 of the 122 real test boards now pass without a warning instead of 22, the walled and street test boards go from 97% to 98.5% and 99%, the random ones from 68% to 72% and from 40% to 46%, and no board gets worse. A split without warnings comes out exactly as before. The check itself got faster, so boards with warnings take about as long in total as with 0.9.0 despite the extra steps (a single board between half and three times as long). Until 0.9.0, <code>--rules</code> made the check use half of the rule's clearance, which is less than KiCad keeps; that is corrected.</li>
-  <li><strong>0.9.0</strong>: when warnings remain, the tool now tests whether it is the board: could each net with a warning be joined at the minimum width at all, if it had the whole layer to itself? If not, the log says that no split can do it, with the width that does fit and the place where it gets too narrow. That is the case on 22 of the 100 real test boards with warnings. Before giving up, the tool also tries up to three other routing orders of the nets: three more real boards pass without a warning, the random test boards go from 62% to 68% and from 37% to 40% solved, and no board gets worse. A split without warnings comes out exactly as before; a board with warnings takes about twice as long again (<code>--no-retry</code> switches the extra attempts off). The benchmark has a new family, the street boards of the <a href="#open">hardness proof</a>.</li>
-  <li><strong>0.8.0</strong>: when a split has warnings, the tool now tries again by itself: the zones are grown width first, and if needed the paths are routed again around passages that are too narrow. Of the test boards that have a valid split, 97% are now solved instead of 88%, and on real boards more vias end up joined to their zone. A split without warnings comes out exactly as before; a board with warnings takes about twice as long. <code>--no-retry</code> switches it off.</li>
-  <li><strong>0.7.0</strong>: an optional check of current capacity: give the current per net (<code>--current +5V=3</code>, or the Currents field in the plugin) and the tool tells you whether each zone is wide enough for it; the zones themselves are unchanged. Board outlines with gaps between line ends, older arcs, circles, curves or drawn inside a footprint are now read. No more error when straightening the borders fails on a hard board; the tool reports the trapped vias and necks instead. A benchmark and a write-up of the <a href="#open">open problem</a> behind the tool.</li>
-  <li><strong>0.6.0</strong>: three optional settings, all off by default: gap and edge clearance from the board's design rules (<code>--rules</code>), keepout areas left free (<code>--keepouts</code>), and an HTML report (<code>--report</code>). Also in the plugin dialog and the MCP server. Without them the output is unchanged.</li>
-  <li><strong>0.5.0</strong>: works with AI agents: an MCP server (<code>uvx kicad-splitplane-mcp</code>), JSON output with <code>--json</code>, and <code>pip install kicad-splitplane</code> from PyPI. The split itself is unchanged.</li>
-  <li><strong>November 2026</strong>: listed in KiCad's official Plugin and Content Manager.</li>
-  <li><strong>0.4.1</strong>: the command line also writes a copy of the project files, so the new board keeps your design rules and shows every zone in its own colour; the plugin explains how to colour the zones and gives a clear message when two KiCad windows compete for the API.</li>
-  <li><strong>0.4.0</strong>: pads and vias are handled with their real size; every pad keeps a ring of its own net; other nets' pads, vias and holes are obstacles (no more zones squeezed between header pins); smooth 0°/45°/90° outlines; more precise warnings. Thanks for the feedback from testing it on a 5-supply course project.</li>
-  <li><strong>0.3.1</strong>: fixes the plugin window not opening in KiCad.</li>
-  <li><strong>0.3.0</strong>: first version of the KiCad plugin.</li>
+<ul id="changes-list">
+  <li data-date="2026-12-20"><strong>December 2026</strong>: 0.9.0 to 0.12.0 listed in KiCad's Plugin and Content Manager.</li>
+  <li data-date="2026-12-16"><strong>0.12.0</strong>: when a split still has warnings after all other attempts, it is made again on a finer grid, 0.4 and then 0.3&nbsp;mm, and kept if it is better: on the coarse grid a path through a passage with just enough room can come out a fraction of a millimetre too thin. 73 of the 122 real test boards now pass without a warning instead of 64, and every via is joined on 92 instead of 84. The test boards with a known split go from 97.9% to 99.3% solved, the random ones from 72% to 77% and from 46% to 50%. No board gets worse, and a split without warnings comes out exactly as before. A board that still has warnings takes about four times as long (<code>--no-retry</code> switches the extra attempts off). This was measured beforehand on ETH Zurich's Euler cluster: all 1,428 test and real boards with warnings in 0.11.0, with and without the new attempt, and once on each grid alone (about 50 core hours). Grids finer than 0.3&nbsp;mm solve no more real boards, so they are not used. KiCad's own fill joins all vias at the full width on 8 of the 9 real boards that pass newly; the ninth has a keepout area on the layer, which the tool leaves free only with <code>--keepouts</code>. With that option, a net whose vias all lie in a keepout area no longer ends in an error. Run afterwards on 841 real boards that no earlier run had seen (Euler, 25 core hours): 393 of the 584 that can be split pass (0.11.0: 344), and no board gets worse. That run also found boards whose vias lie outside the board outline as read from Edge.Cuts (on four of five the outline is misread): a net that gets no zone at all is now a warning, with the outline that was read, instead of an error or an OK with no via joined.</li>
+  <li data-date="2026-12-15"><strong>0.11.0</strong>: a zone that gets thin only on the way to copper without any of its vias, an empty pocket between connector pins for example, is no longer a warning, as long as all vias of the net are joined at the full width; the log notes it instead. Together with the next change, 64 of the 122 real test boards now pass without a warning instead of 38. The zones are exactly as before. Cut-outs inside the board are now read too (round holes, further rectangles and polygons, and cut-outs drawn in a footprint): until now the tool planned copper across them, and on a board with its outline drawn from lines and a rectangle inside, it took the rectangle for the board. The outline changes on 14 of the real test boards and matches the one KiCad builds on all of them; one more board passes. KiCad's own fill joins all vias at the full width on all 26 boards that pass newly. New option <code>--suggest</code> (also in the plugin dialog and the MCP server): if three or more nets share the layer and warnings remain, the tool names the net to take off it so that the others split without warnings. That is the case on 20 of the 39 real test boards where it applies; it takes about three times as long as the split, so it is off by default.</li>
+  <li data-date="2026-12-11"><strong>0.10.0</strong>: three more steps when warnings remain, and a faster check. Copper that hangs on a neck and holds no via of its net is left out of the zone, so a dead end no longer counts as a neck. In a last attempt the nets settle their paths among themselves instead of being routed one after the other. And the clearance to other nets' pads and vias follows the design rules in the board's project file by itself: never less than KiCad keeps, and the clearance of the rules where that removes warnings (<code>--no-rules</code> switches it off). 38 of the 122 real test boards now pass without a warning instead of 22, the walled and street test boards go from 97% to 98.5% and 99%, the random ones from 68% to 72% and from 40% to 46%, and no board gets worse. A split without warnings comes out exactly as before. The check itself got faster, so boards with warnings take about as long in total as with 0.9.0 despite the extra steps (a single board between half and three times as long). Until 0.9.0, <code>--rules</code> made the check use half of the rule's clearance, which is less than KiCad keeps; that is corrected.</li>
+  <li data-date="2026-12-10"><strong>0.9.0</strong>: when warnings remain, the tool now tests whether it is the board: could each net with a warning be joined at the minimum width at all, if it had the whole layer to itself? If not, the log says that no split can do it, with the width that does fit and the place where it gets too narrow. That is the case on 22 of the 100 real test boards with warnings. Before giving up, the tool also tries up to three other routing orders of the nets: three more real boards pass without a warning, the random test boards go from 62% to 68% and from 37% to 40% solved, and no board gets worse. A split without warnings comes out exactly as before; a board with warnings takes about twice as long again (<code>--no-retry</code> switches the extra attempts off). The benchmark has a new family, the street boards of the <a href="#open">hardness proof</a>.</li>
+  <li data-date="2026-12-03"><strong>0.8.0</strong>: when a split has warnings, the tool now tries again by itself: the zones are grown width first, and if needed the paths are routed again around passages that are too narrow. Of the test boards that have a valid split, 97% are now solved instead of 88%, and on real boards more vias end up joined to their zone. A split without warnings comes out exactly as before; a board with warnings takes about twice as long. <code>--no-retry</code> switches it off.</li>
+  <li data-date="2026-12-02"><strong>0.7.0</strong>: an optional check of current capacity: give the current per net (<code>--current +5V=3</code>, or the Currents field in the plugin) and the tool tells you whether each zone is wide enough for it; the zones themselves are unchanged. Board outlines with gaps between line ends, older arcs, circles, curves or drawn inside a footprint are now read. No more error when straightening the borders fails on a hard board; the tool reports the trapped vias and necks instead. A benchmark and a write-up of the <a href="#open">open problem</a> behind the tool.</li>
+  <li data-date="2026-11-19"><strong>0.6.0</strong>: three optional settings, all off by default: gap and edge clearance from the board's design rules (<code>--rules</code>), keepout areas left free (<code>--keepouts</code>), and an HTML report (<code>--report</code>). Also in the plugin dialog and the MCP server. Without them the output is unchanged.</li>
+  <li data-date="2026-11-19"><strong>0.5.0</strong>: works with AI agents: an MCP server (<code>uvx kicad-splitplane-mcp</code>), JSON output with <code>--json</code>, and <code>pip install kicad-splitplane</code> from PyPI. The split itself is unchanged.</li>
+  <li data-date="2026-11-03"><strong>November 2026</strong>: listed in KiCad's official Plugin and Content Manager.</li>
+  <li data-date="2026-11-03"><strong>0.4.1</strong>: the command line also writes a copy of the project files, so the new board keeps your design rules and shows every zone in its own colour; the plugin explains how to colour the zones and gives a clear message when two KiCad windows compete for the API.</li>
+  <li data-date="2026-11-03"><strong>0.4.0</strong>: pads and vias are handled with their real size; every pad keeps a ring of its own net; other nets' pads, vias and holes are obstacles (no more zones squeezed between header pins); smooth 0°/45°/90° outlines; more precise warnings. Thanks for the feedback from testing it on a 5-supply course project.</li>
+  <li data-date="2026-10-30"><strong>0.3.1</strong>: fixes the plugin window not opening in KiCad.</li>
+  <li data-date="2026-10-29"><strong>0.3.0</strong>: first version of the KiCad plugin.</li>
 </ul>
 
 <h2 id="thanks">Thanks</h2>
@@ -502,6 +503,15 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
 // from a browser, so a daily workflow records them in pypi.json and
 // clones.json on the 'stats' branch. Each part is left out if its source is
 // unreachable.
+//
+// Milestones: every 1,000 KiCad plugin installs gets a line in the list of
+// changes, dated from the daily totals in downloads.json ("days"; the total
+// recorded early on a day counts up to the end of the day before). The date
+// is taken where the straight line between the last day below and the first
+// day at or above the milestone crosses it. With a total for every day that
+// is the day itself; across a longer gap only the month is given, or "by"
+// the later day if the gap spans months. A milestone from before the first
+// daily total is left out: its date is not known.
 (function () {
   var parts = [
     { key: "downloads", one: "KiCad plugin install", many: "KiCad plugin installs", where: "" },
@@ -528,10 +538,38 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
     el.hidden = false;
   }
   function set(key, n) { if (n) { counts[key] = n; render(); } }
+  var days = null, live = 0;
+  function milestones() {
+    var list = document.getElementById("changes-list");
+    if (!days || !list) return;
+    var recs = Object.keys(days).sort().map(function (d) { return [Date.parse(d + "T00:00:00Z"), days[d]]; });
+    if (live && recs.length && live > recs[recs.length - 1][1]) recs.push([Date.now(), live]);
+    list.querySelectorAll("li.milestone").forEach(function (li) { li.remove(); });
+    function date(t, opts) { return new Date(t).toLocaleDateString("en-US", Object.assign({ timeZone: "UTC" }, opts)); }
+    var month = { year: "numeric", month: "long" }, full = { year: "numeric", month: "long", day: "numeric" };
+    var top = recs.length ? recs[recs.length - 1][1] : 0;
+    for (var m = 1000; m <= top; m += 1000) {
+      var i = 1;
+      while (i < recs.length && !(recs[i - 1][1] < m && recs[i][1] >= m)) i++;
+      if (i >= recs.length) continue;                    // before the first daily total: date not known
+      var a = recs[i - 1], b = recs[i], t = a[0] + (m - a[1]) / (b[1] - a[1]) * (b[0] - a[0]);
+      var when = b[0] - a[0] <= 2 * 864e5 ? date(t, full)
+        : date(a[0], month) === date(b[0], month) ? date(t, month) : "By " + date(b[0], full);
+      var li = document.createElement("li"), strong = document.createElement("strong");
+      li.className = "milestone";
+      li.dataset.date = new Date(t).toISOString().slice(0, 10);
+      strong.textContent = when;
+      li.append(strong, ": " + fmt(m) + " KiCad plugin installs \uD83C\uDF89");    // party popper
+      var later = Array.prototype.find.call(list.children, function (x) { return x.dataset.date < li.dataset.date; });
+      list.insertBefore(li, later || null);
+    }
+  }
   function json(url) {
     return fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.json(); });
   }
   var stats = "https://raw.githubusercontent.com/atuzlak/kicad-splitplane/stats/";
+  var recorded = json(stats + "downloads.json");
+  recorded.then(function (d) { days = d.days || null; milestones(); }).catch(function () {});
   json("https://api.github.com/repos/atuzlak/kicad-splitplane/releases?per_page=100")
     .then(function (releases) {
       var n = 0;
@@ -539,9 +577,11 @@ sp.write_report("report.html", r, "board.kicad_pcb")</code></pre>
         rel.assets.forEach(function (a) { if (/-pcm\.zip$/.test(a.name)) n += a.download_count; });
       });
       set("downloads", n);
+      live = n;
+      milestones();
     })
     .catch(function () {
-      return json(stats + "downloads.json").then(function (d) { set("downloads", d.count); });
+      return recorded.then(function (d) { set("downloads", d.count); });
     })
     .catch(function () {});
   json(stats + "pypi.json").then(function (d) { set("pypi", d.count); }).catch(function () {});

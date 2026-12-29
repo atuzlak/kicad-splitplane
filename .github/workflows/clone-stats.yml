@@ -3,8 +3,10 @@
 # pypi-mcp.json (kicad-splitplane-mcp, the MCP server), all on the 'stats'
 # branch, which the web page reads (GitHub forgets clones after 14 days,
 # pypistats.org forgets downloads after 180 days). Also the downloads of the
-# plugin zips to downloads.json: the web page asks GitHub for them directly,
-# and uses this file when GitHub refuses (60 requests an hour per address).
+# plugin zips to downloads.json, with one total per day: the web page asks
+# GitHub for the total directly and uses this file when GitHub refuses (60
+# requests an hour per address); it dates the install milestones from the
+# daily totals.
 #
 # Needs a repository secret TRAFFIC_TOKEN: a fine-grained personal access
 # token for this repository only, with "Administration: Read-only" (the
@@ -30,6 +32,7 @@ jobs:
         with:
           ref: stats
           path: stats
+          fetch-depth: 0             # the history of downloads.json, see .github/download_stats.py
       - name: Merge the PyPI downloads
         shell: bash
         run: |
@@ -47,7 +50,7 @@ jobs:
           set -euo pipefail
           n=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
                 --jq '.[].assets[] | select(.name | test("-pcm\\.zip$")) | .download_count' | awk '{s += $1} END {print s + 0}')
-          printf '{"count": %d, "updated": "%s"}\n' "$n" "$(date -u +%FT%TZ)" > stats/downloads.json
+          python3 .github/download_stats.py stats/downloads.json "$n"
       - name: Merge the last 14 days of clones
         if: ${{ !cancelled() }}
         shell: bash
