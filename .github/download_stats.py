@@ -51,7 +51,9 @@ def main():
     if days is None:
         days = {**EARLIER, **from_history(path)}
     now = datetime.datetime.now(datetime.timezone.utc)
-    days[now.strftime("%Y-%m-%d")] = count
+    # The first run of a day sets its total (the nightly one, early in the
+    # day); a later run by hand updates only "count".
+    days.setdefault(now.strftime("%Y-%m-%d"), count)
     out = {"count": count, "updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": dict(sorted(days.items()))}
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
